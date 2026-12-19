@@ -6,6 +6,7 @@ import {
   findMatchSuggestionsForRequest,
 } from '../services/matchingService.js';
 import { hydrateTransactionRecord, issueExchangeOtp } from '../services/transactionService.js';
+import { evaluateAndRecordUserMisuse } from '../services/misuseIntegrationService.js';
 import { calculateDistanceMeters } from '../utils/geo.js';
 
 function mapRequestRow(row) {
@@ -162,6 +163,8 @@ export async function createRequest(req, res) {
       return res.status(created.status).json({ error: created.error });
     }
 
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
+
     return res.status(201).json({
       request: created.request,
       suggestions: created.suggestions,
@@ -196,6 +199,8 @@ export async function cancelRequest(req, res) {
         error: 'Pending request not found or you do not have permission to cancel it.',
       });
     }
+
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
 
     return res.json({ request: mapRequestRow(result.rows[0]) });
   } catch (err) {
@@ -368,11 +373,17 @@ export async function acceptMatch(req, res) {
         status: 201,
         transaction: hydrated,
         myOtp: otpResult.myOtp,
+        otherUserId: targetReq.user_id,
       };
     });
 
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
+    }
+
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
+    if (outcome.otherUserId) {
+      void evaluateAndRecordUserMisuse(outcome.otherUserId).catch(() => {});
     }
 
     return res.status(201).json({

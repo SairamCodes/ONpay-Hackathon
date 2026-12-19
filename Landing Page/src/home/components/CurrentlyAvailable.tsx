@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
   ArrowUpDown,
@@ -35,6 +36,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
   onSelectFilter,
   onViewDetails,
 }) => {
+  const { t } = useTranslation();
   const [sortBy, setSortBy] = useState<SortMode>('nearest');
   const [showAll, setShowAll] = useState(false);
 
@@ -49,13 +51,13 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
   }, [opportunities, sortBy, showAll]);
 
   return (
-    <section aria-label="Nearby Opportunities" className="space-y-3">
+    <section aria-label={t('opportunities.title')} className="space-y-3">
       {/* Heading Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BarChart3 className="w-4 h-4 text-[#2563EB]" />
           <h2 className="text-sm sm:text-base font-bold text-[#172B4D] dark:text-white tracking-tight">
-            Nearby Opportunities
+            {t('opportunities.title')}
           </h2>
         </div>
 
@@ -65,7 +67,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
             onClick={() => setShowAll((v) => !v)}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline cursor-pointer"
           >
-            {showAll ? 'Show Less' : 'View All'}
+            {showAll ? t('opportunities.showLess') : t('opportunities.viewAll')}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         )}
@@ -73,7 +75,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
 
       {/* Filter Pills + Sort Dropdown Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => onSelectFilter(null)}
@@ -83,7 +85,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                 : 'bg-white dark:bg-[#12203B] text-[#718096] dark:text-slate-300 border border-[#E5EDF8] dark:border-[#1E355E] hover:text-[#172B4D]'
             }`}
           >
-            All ({allCount})
+            {t('opportunities.all')} ({allCount})
           </button>
           <button
             type="button"
@@ -96,7 +98,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                 : 'bg-white dark:bg-[#12203B] text-[#718096] dark:text-slate-300 border border-[#E5EDF8] dark:border-[#1E355E] hover:text-[#172B4D]'
             }`}
           >
-            Need Cash ({needCashCount})
+            {t('opportunities.needCash')} ({needCashCount})
           </button>
           <button
             type="button"
@@ -109,20 +111,20 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                 : 'bg-white dark:bg-[#12203B] text-[#718096] dark:text-slate-300 border border-[#E5EDF8] dark:border-[#1E355E] hover:text-[#172B4D]'
             }`}
           >
-            Have Cash ({haveCashCount})
+            {t('opportunities.haveCash')} ({haveCashCount})
           </button>
         </div>
 
         <div className="relative inline-flex items-center">
           <ArrowUpDown className="w-3.5 h-3.5 text-[#718096] absolute left-2.5 pointer-events-none" />
           <select
-            aria-label="Sort opportunities"
+            aria-label={t('opportunities.title')}
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortMode)}
             className="pl-7 pr-3 py-1.5 rounded-full bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] text-xs font-semibold text-[#172B4D] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 cursor-pointer"
           >
-            <option value="nearest">Nearest</option>
-            <option value="amount_desc">Highest Amount</option>
+            <option value="nearest">{t('opportunities.nearest')}</option>
+            <option value="amount_desc">{t('opportunities.highestAmount')}</option>
           </select>
         </div>
       </div>
@@ -146,10 +148,10 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
             <Sparkles className="w-5 h-5" />
           </div>
           <p className="text-sm font-bold text-[#172B4D] dark:text-white">
-            No nearby opportunities found
+            {t('opportunities.emptyTitle')}
           </p>
           <p className="text-xs text-[#718096] dark:text-slate-300 mt-1">
-            Try expanding your search radius up to 2 km or switching filter.
+            {t('opportunities.emptyDesc')}
           </p>
         </div>
       ) : (
@@ -179,7 +181,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                     </div>
                     <div className="flex items-center gap-1 text-[11px] text-[#718096] dark:text-slate-400 truncate">
                       <MapPin className="w-3 h-3 text-[#718096] shrink-0" />
-                      <span>{formatDistance(opp.distanceMeters)} away</span>
+                      <span>{t('opportunities.away', { distance: formatDistance(opp.distanceMeters) })}</span>
                     </div>
                   </div>
                 </div>
@@ -196,7 +198,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                         : 'bg-[#EAF2FF] text-[#2563EB] dark:bg-[#182B4D] dark:text-[#60A5FA]'
                     }`}
                   >
-                    {isHaveCash ? 'Have Cash' : 'Need Cash'}
+                    {isHaveCash ? t('opportunities.haveCash') : t('opportunities.needCash')}
                   </span>
                 </div>
 
@@ -214,7 +216,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                         : 'text-[#16A36A]'
                     }
                   >
-                    {isInTenMin ? 'In 10 min' : 'Available'}
+                    {isInTenMin ? t('opportunities.inTenMin') : t('opportunities.available')}
                   </span>
                 </div>
 
@@ -225,7 +227,7 @@ export const CurrentlyAvailable: React.FC<CurrentlyAvailableProps> = ({
                   onClick={() => onViewDetails(opp)}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F4F8FF] dark:bg-[#182B4D] border border-[#E5EDF8] dark:border-[#1E355E] hover:bg-[#2563EB] hover:border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA] hover:text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer"
                 >
-                  Details
+                  {t('opportunities.viewDetails')}
                   <ArrowRight className="w-3 h-3" />
                 </motion.button>
               </motion.div>

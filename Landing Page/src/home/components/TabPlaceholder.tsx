@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft, MessageCircle, ReceiptText, User } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { NavTab } from './BottomNav';
 
 interface TabPlaceholderProps {
@@ -7,26 +8,17 @@ interface TabPlaceholderProps {
   onBackHome: () => void;
 }
 
-const META = {
-  chats: {
-    title: 'Chats',
-    description: 'Peer-to-peer exchange conversations will appear here in the next phase.',
-    icon: MessageCircle,
-  },
-  transactions: {
-    title: 'Transactions',
-    description: 'Your completed and active cash-to-UPI exchanges will appear here in the next phase.',
-    icon: ReceiptText,
-  },
-  profile: {
-    title: 'Profile',
-    description: 'Your student verification, avatar preference, and privacy controls will appear here in the next phase.',
-    icon: User,
-  },
+const ICONS = {
+  chats: MessageCircle,
+  transactions: ReceiptText,
+  profile: User,
 };
 
 export const TabPlaceholder: React.FC<TabPlaceholderProps> = ({ tab, onBackHome }) => {
-  const { title, description, icon: Icon } = META[tab];
+  const { t } = useTranslation();
+  const Icon = ICONS[tab];
+  const title = t(`tabs.${tab}Title`);
+  const description = t(`tabs.${tab}Desc`);
 
   return (
     <div className="max-w-lg mx-auto my-10 rounded-2xl bg-white dark:bg-[#12203B] border border-slate-200/80 dark:border-blue-900/50 p-8 text-center shadow-sm">
@@ -41,7 +33,7 @@ export const TabPlaceholder: React.FC<TabPlaceholderProps> = ({ tab, onBackHome 
         className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
-        Back to Home
+        {t('common.backToHome')}
       </button>
     </div>
   );

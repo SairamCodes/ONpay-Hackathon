@@ -1,5 +1,7 @@
 export type AvatarPreference = 'male' | 'female';
 
+export type UserRole = 'STUDENT' | 'ADMIN';
+
 export type ExchangeType = 'need_cash' | 'have_cash';
 
 export type AvailabilityStatus = 'available' | 'in_10_min' | 'active';
@@ -14,13 +16,25 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   fullName: string;
+  username?: string | null;
   email: string;
   campus: string;
   avatarPreference: AvatarPreference;
   nearbyVisibility: boolean;
   verifiedStudent: boolean;
+  createdAt?: string | null;
+  role?: UserRole;
   isModerator?: boolean;
+  isAdmin?: boolean;
+  isBlocked?: boolean;
   upiId?: string | null;
+  maskedUpiId?: string | null;
+  phoneNumber?: string | null;
+  trustScore?: number;
+  trustProvisional?: boolean;
+  averageRating?: number | null;
+  ratingCount?: number;
+  completedExchanges?: number;
 }
 
 export interface NearbyUser {
@@ -52,6 +66,12 @@ export interface ExchangeOpportunity {
   availability: AvailabilityStatus;
   campusArea: string;
   note: string;
+  maskedPhone?: string | null;
+  maskedUpiId?: string | null;
+  trustScore?: number;
+  trustProvisional?: boolean;
+  averageRating?: number | null;
+  ratingCount?: number;
   createdAtIso: string;
   expiresAtIso?: string;
   timeWindowStart?: string;
@@ -118,6 +138,14 @@ export interface ParticipantSummary {
   fullName: string;
   avatarPreference: AvatarPreference;
   campus: string;
+  phoneNumber?: string | null;
+  maskedPhone?: string | null;
+  maskedUpiId?: string | null;
+  trustScore?: number;
+  trustProvisional?: boolean;
+  averageRating?: number | null;
+  ratingCount?: number;
+  completedExchanges?: number;
 }
 
 export interface ConfirmationState {
@@ -153,6 +181,13 @@ export interface DisputeRecord {
   resolvedAt: string | null;
 }
 
+export interface ExchangeRatingItem {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
 export interface TransactionRecord {
   id: string;
   needCashRequestId: string;
@@ -161,8 +196,12 @@ export interface TransactionRecord {
   amountInr: number;
   distanceMeters: number;
   status: TransactionStatus;
+  campusLocation?: string;
   termsVersion?: string;
+  contactVisible?: boolean;
   otherParticipant: ParticipantSummary;
+  myRating?: ExchangeRatingItem | null;
+  otherRating?: ExchangeRatingItem | null;
   cashProviderHasUpi: boolean;
   testUpiUri: string | null;
   testUpiId: string | null;
@@ -259,8 +298,145 @@ export interface ModeratorOverviewResponse {
     user_email: string;
     rule_code: string;
     reason: string;
+    evidence?: {
+      ruleCode?: string;
+      count?: number;
+      threshold?: number;
+      timestamps?: string[];
+      counterparties?: Array<{ counterpartyId: string; count: number }>;
+      riskLevel?: string;
+      evaluatedAt?: string;
+    };
     severity: 'LOW' | 'MEDIUM' | 'HIGH';
     review_status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
     created_at: string;
   }>;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actorUserId: string;
+  actorRole: UserRole | 'SYSTEM';
+  action: string;
+  targetType: string;
+  targetId: string;
+  outcome: 'SUCCESS' | 'FAILURE';
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  campus: string;
+  role: UserRole;
+  isBlocked: boolean;
+  blockedReason: string | null;
+  verifiedStudent: boolean;
+  maskedPhone: string | null;
+  maskedUpiId: string | null;
+  ticketCount?: number;
+  openFlagCount?: number;
+  exchangeCount?: number;
+  createdAt: string;
+}
+
+export type SupportTicketCategory =
+  | 'CASH_HANDOVER'
+  | 'UPI_COORDINATION'
+  | 'USER_MISCONDUCT'
+  | 'SUSPICIOUS_ACTIVITY'
+  | 'INCORRECT_LISTING'
+  | 'ACCOUNT_ISSUE'
+  | 'OTHER';
+
+export type SupportTicketStatus = 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED';
+
+export interface SupportTicketRecord {
+  id: string;
+  ticketCode: string;
+  studentId: string;
+  studentName?: string;
+  studentEmail?: string;
+  category: SupportTicketCategory;
+  transactionId: string | null;
+  description: string;
+  evidenceNote: string | null;
+  status: SupportTicketStatus;
+  adminResponse: string | null;
+  internalNote?: string | null;
+  studentFollowup: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminExchangeAnalyticsResponse {
+  timezone: string;
+  summary: {
+    totalExchanges: number;
+    completedExchanges: number;
+    completionRate: number;
+    cancellationRate: number;
+    activeExchanges: number;
+    totalRatings: number;
+    averageRating: number | null;
+    averageTrustScore: number;
+  };
+  byStatus: {
+    PENDING: number;
+    IN_PROGRESS: number;
+    COMPLETED: number;
+    CANCELLED: number;
+    EXPIRED: number;
+    DISPUTED: number;
+  };
+  byHour: Array<{ hour: number; label: string; count: number }>;
+  byCampus: Array<{ campus: string; count: number }>;
+  availableCampuses: string[];
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  exchangeId?: string | null;
+  content: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface ChatExchangeSummary {
+  id: string;
+  status: string;
+  amountInr: number;
+  createdAt: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  exchangeId: string;
+  exchangeStatus: string;
+  amountInr: number;
+  exchangeCount?: number;
+  otherParticipant: {
+    id: string;
+    firstName: string;
+    fullName: string;
+    username: string | null;
+    avatarPreference: AvatarPreference;
+    trustScore: number;
+  };
+  lastMessage: {
+    id: string;
+    senderId: string;
+    content: string;
+    createdAt: string;
+    readAt: string | null;
+  } | null;
+  unreadCount: number;
+  canSend: boolean;
+  createdAt: string;
+  updatedAt: string;
 }

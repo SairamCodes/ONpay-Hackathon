@@ -1,0 +1,18 @@
+{
+  "totalCases": 50,
+  "actualSuspicious": 25,
+  "actualNormal": 25,
+  "matrix": {
+    "truePositive": 25,
+    "falsePositive": 0,
+    "trueNegative": 25,
+    "falseNegative": 0
+  },
+  "metrics": {
+    "recallPercent": 100,
+    "precisionPercent": 100,
+    "specificityPercent": 100,
+    "falsePositiveRatePercent": 0
+  },
+  "evaluatedAt": "2026-12-19T10:49:17.423Z"
+}

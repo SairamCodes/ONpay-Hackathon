@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Loader2, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { BrandLogo } from '../components/BrandLogo';
 import type { AppRoute } from '../components/Navbar';
 import { useAuth } from '../home/contexts/AuthContext';
@@ -9,6 +10,7 @@ type LoginStep = 'email' | 'otp';
 
 export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void }) {
   const { setUser } = useAuth();
+  const { t } = useTranslation();
 
   const [step, setStep] = useState<LoginStep>('email');
   const [email, setEmail] = useState('');
@@ -123,10 +125,10 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
         {step === 'email' ? (
           <form onSubmit={handleRequestOtp} className="mt-6" noValidate>
             <h1 className="font-display text-center text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172B4D] dark:text-white">
-              Welcome to ONPay
+              {t('auth.welcomeTitle')}
             </h1>
             <p className="mt-2 text-center text-sm text-[#475569] dark:text-slate-300">
-              Your campus cash exchange starts here.
+              {t('auth.welcomeSubtitle')}
             </p>
 
             <div className="mt-6">
@@ -134,7 +136,7 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
                 htmlFor="login-email"
                 className="block text-xs font-semibold uppercase tracking-wider text-[#475569] dark:text-slate-300 mb-2"
               >
-                Email address
+                {t('auth.emailLabel')}
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#718096] dark:text-slate-400" />
@@ -172,10 +174,10 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Sending OTP...</span>
+                  <span>{t('auth.sendingOtp')}</span>
                 </>
               ) : (
-                <span>Send OTP</span>
+                <span>{t('auth.sendOtp')}</span>
               )}
             </button>
 
@@ -186,17 +188,17 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-[#60A5FA] transition"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Home
+                {t('common.backToHome')}
               </button>
             </div>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="mt-6" noValidate>
             <h1 className="font-display text-center text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172B4D] dark:text-white">
-              Verify your email.
+              {t('auth.verifyTitle')}
             </h1>
             <p className="mt-2 text-center text-sm text-[#475569] dark:text-slate-300">
-              Enter the 6-digit code sent to{' '}
+              {t('auth.verifySubtitle')}{' '}
               <span className="font-semibold text-[#172B4D] dark:text-white break-all">
                 {submittedEmail}
               </span>
@@ -254,10 +256,10 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Verifying...</span>
+                  <span>{t('auth.verifying')}</span>
                 </>
               ) : (
-                <span>Verify &amp; Continue</span>
+                <span>{t('auth.verifyContinue')}</span>
               )}
             </button>
 
@@ -269,7 +271,7 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
                 className="inline-flex items-center gap-1.5 font-semibold text-[#475569] dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-[#60A5FA] transition disabled:opacity-50"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Change email
+                {t('auth.changeEmail')}
               </button>
 
               <button
@@ -279,7 +281,7 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
                 className="inline-flex items-center gap-1.5 font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline disabled:text-[#94A3B8] dark:disabled:text-slate-500 disabled:no-underline disabled:cursor-not-allowed transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                {cooldown > 0 ? `Resend OTP (${cooldown}s)` : 'Resend OTP'}
+                {cooldown > 0 ? t('auth.resendIn', { seconds: cooldown }) : t('auth.resendOtp')}
               </button>
             </div>
           </form>

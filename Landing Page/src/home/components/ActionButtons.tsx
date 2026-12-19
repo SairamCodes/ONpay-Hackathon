@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -17,7 +18,11 @@ import type {
   SubmitTransactionRequestResponse,
   TransactionRequestType,
 } from '../types/onpay';
-import { reverseGeocodeLocation } from '../utils/geo';
+import {
+  acquireReliablePosition,
+  CAMPUS_LOCATIONS,
+  reverseGeocodeLocation,
+} from '../utils/geo';
 import { staggeredCard, staggeredContainer } from '../utils/motion';
 
 interface ActionButtonsProps {
@@ -49,6 +54,7 @@ interface DetectedFormLocation {
   lng: number;
   accuracyMeters: number;
   addressLabel: string;
+  source: 'gps_high' | 'gps_balanced' | 'last_known' | 'manual';
 }
 
 const InlineRequestForm: React.FC<InlineFormProps> = ({
@@ -56,6 +62,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
   onCancel,
   onSuccess,
 }) => {
+  const { t } = useTranslation();
   const isNeedCash = mode === 'NEED_CASH';
   const [amount, setAmount] = useState('');
   const [remarks, setRemarks] = useState('');
@@ -64,65 +71,64 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
     useState<DetectedFormLocation | null>(null);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [showCampusPicker, setShowCampusPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleDetectCurrentLocation = () => {
+  const handleDetectCurrentLocation = async () => {
     if (isDetectingLocation) return;
-
-    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-      setLocationError(
-        'Geolocation is not supported by your browser. Please use a modern browser with GPS support.'
-      );
-      return;
-    }
 
     setIsDetectingLocation(true);
     setLocationError(null);
     setError(null);
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const accuracyMeters = Math.round(pos.coords.accuracy);
+    const result = await acquireReliablePosition({ allowLastKnownFallback: true });
+    if (result.ok) {
+      const placeName = await reverseGeocodeLocation(result.lat, result.lng);
+      const addressLabel =
+        placeName ??
+        (result.source === 'last_known'
+          ? t('location.lastKnownLabel')
+          : t('location.detectedAddressUnavailable'));
 
-        const placeName = await reverseGeocodeLocation(lat, lng);
-        const addressLabel = placeName ?? 'Location detected – address unavailable';
+      setDetectedLocation({
+        lat: result.lat,
+        lng: result.lng,
+        accuracyMeters: result.accuracyMeters,
+        addressLabel,
+        source: result.source,
+      });
+      setLocationError(null);
+      setShowCampusPicker(false);
+      setIsDetectingLocation(false);
+      return;
+    }
 
-        setDetectedLocation({
-          lat,
-          lng,
-          accuracyMeters,
-          addressLabel,
-        });
-        setLocationError(null);
-        setIsDetectingLocation(false);
-      },
-      (geoErr) => {
-        setIsDetectingLocation(false);
-        if (geoErr.code === geoErr.PERMISSION_DENIED) {
-          setLocationError(
-            'Location permission denied. Open your browser site settings (lock/tune icon in the address bar), set Location to Allow, and try again.'
-          );
-        } else if (geoErr.code === geoErr.POSITION_UNAVAILABLE) {
-          setLocationError(
-            'GPS signal is currently unavailable. Ensure device location services are turned on and retry.'
-          );
-        } else if (geoErr.code === geoErr.TIMEOUT) {
-          setLocationError(
-            'Location request timed out. Please move to an open area or retry detection.'
-          );
-        } else {
-          setLocationError('Unable to detect your current location. Please try again.');
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
-      }
-    );
+    setIsDetectingLocation(false);
+    setShowCampusPicker(true);
+    if (result.reason === 'denied') {
+      setLocationError(t('location.deniedError'));
+    } else if (result.reason === 'timeout') {
+      setLocationError(t('location.timeoutError'));
+    } else if (result.reason === 'unsupported') {
+      setLocationError(t('location.unsupportedError'));
+    } else {
+      setLocationError(t('location.unavailableError'));
+    }
+  };
+
+  const handleSelectCampus = (campusId: string) => {
+    const campus = CAMPUS_LOCATIONS.find((c) => c.id === campusId);
+    if (!campus) return;
+    setDetectedLocation({
+      lat: campus.coords.lat,
+      lng: campus.coords.lng,
+      accuracyMeters: 100,
+      addressLabel: campus.label,
+      source: 'manual',
+    });
+    setLocationError(null);
+    setShowCampusPicker(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,12 +190,12 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
             isNeedCash ? 'text-white' : 'text-[#172B4D] dark:text-white'
           }`}
         >
-          {isNeedCash ? 'Need Cash Request' : 'Have Cash Offer'}
+          {isNeedCash ? t('actions.needCashRequest') : t('actions.haveCashOffer')}
         </span>
         <button
           type="button"
           onClick={onCancel}
-          aria-label="Cancel"
+          aria-label={t('common.cancel')}
           className={`p-1 rounded-lg transition-colors cursor-pointer ${
             isNeedCash
               ? 'text-white/80 hover:bg-white/15 hover:text-white'
@@ -208,7 +214,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
             isNeedCash ? 'text-[#DCEBFF]' : 'text-[#173B72] dark:text-slate-300'
           }`}
         >
-          {isNeedCash ? 'Amount required (₹) *' : 'Amount available (₹) *'}
+          {isNeedCash ? t('actions.amountRequired') : t('actions.amountAvailable')}
         </label>
         <input
           id={`amount-${mode}`}
@@ -216,7 +222,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
           min={1}
           max={50000}
           step={1}
-          placeholder="e.g. 500"
+          placeholder={t('actions.amountPlaceholder')}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           disabled={isSubmitting}
@@ -235,7 +241,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
             isNeedCash ? 'text-[#DCEBFF]' : 'text-[#173B72] dark:text-slate-300'
           }`}
         >
-          Availability window
+          {t('actions.availabilityWindow')}
         </span>
         <div className="grid grid-cols-3 gap-1.5">
           {[15, 30, 60].map((mins) => (
@@ -253,7 +259,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
                   : 'bg-white dark:bg-[#182B4D] text-[#172B4D] dark:text-slate-200 border border-[#DCEBFF] dark:border-[#1E355E]'
               }`}
             >
-              Next {mins}m
+              {mins}m
             </button>
           ))}
         </div>
@@ -266,7 +272,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
             isNeedCash ? 'text-[#DCEBFF]' : 'text-[#173B72] dark:text-slate-300'
           }`}
         >
-          Current location *
+          {t('actions.detectLocation')} *
         </span>
 
         {detectedLocation ? (
@@ -290,10 +296,20 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
                   </div>
                   <div
                     className={`text-[10px] font-medium ${
-                      isNeedCash ? 'text-emerald-200' : 'text-[#16A36A]'
+                      detectedLocation.source === 'last_known'
+                        ? isNeedCash
+                          ? 'text-amber-200'
+                          : 'text-amber-700 dark:text-amber-300'
+                        : isNeedCash
+                        ? 'text-emerald-200'
+                        : 'text-[#16A36A]'
                     }`}
                   >
-                    Verified &bull; GPS &plusmn;{detectedLocation.accuracyMeters} m
+                    {detectedLocation.source === 'last_known'
+                      ? `${t('location.lastKnownBadge')} • ±${detectedLocation.accuracyMeters} m`
+                      : detectedLocation.source === 'manual'
+                      ? t('location.manualCampusBadge')
+                      : `${t('location.verifiedGps')} ±${detectedLocation.accuracyMeters} m`}
                   </div>
                 </div>
               </div>
@@ -302,7 +318,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
                 type="button"
                 onClick={handleDetectCurrentLocation}
                 disabled={isDetectingLocation || isSubmitting}
-                title="Refresh GPS coordinates"
+                title={t('location.retryLocation')}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60 ${
                   isNeedCash
                     ? 'bg-white/20 text-white hover:bg-white/30'
@@ -312,7 +328,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
                 <RefreshCw
                   className={`w-3 h-3 ${isDetectingLocation ? 'animate-spin' : ''}`}
                 />
-                Refresh
+                {t('common.refresh')}
               </button>
             </div>
           </div>
@@ -330,23 +346,71 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
             {isDetectingLocation ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Detecting GPS...</span>
+                <span>{t('actions.detecting')}</span>
               </>
             ) : (
-              <span>📍 Detect Current Location</span>
+              <span>📍 {t('actions.detectLocation')}</span>
             )}
           </button>
         )}
 
         {locationError && (
-          <p
+          <div
             role="alert"
-            className={`mt-1 text-[10px] leading-snug font-medium ${
-              isNeedCash ? 'text-amber-200' : 'text-rose-600 dark:text-rose-400'
+            className={`mt-1.5 rounded-xl p-2 space-y-1.5 text-[10px] leading-snug ${
+              isNeedCash
+                ? 'bg-white/15 text-amber-100 border border-white/20'
+                : 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40'
             }`}
           >
-            {locationError}
-          </p>
+            <p className="font-semibold">{t('location.unableTitle')}</p>
+            <p>{locationError}</p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={handleDetectCurrentLocation}
+                disabled={isDetectingLocation}
+                className={`px-2 py-1 rounded-lg font-bold cursor-pointer ${
+                  isNeedCash
+                    ? 'bg-white text-[#2563EB]'
+                    : 'bg-[#2563EB] text-white'
+                }`}
+              >
+                {t('location.retryLocation')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCampusPicker((v) => !v)}
+                className={`px-2 py-1 rounded-lg font-semibold cursor-pointer ${
+                  isNeedCash
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white dark:bg-[#182B4D] text-[#172B4D] dark:text-slate-200 border border-[#DCEBFF] dark:border-[#1E355E]'
+                }`}
+              >
+                {t('location.selectCampus')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {showCampusPicker && (
+          <div className="mt-1.5">
+            <select
+              aria-label={t('location.selectCampus')}
+              defaultValue=""
+              onChange={(e) => handleSelectCampus(e.target.value)}
+              className="w-full rounded-xl border border-[#DCEBFF] dark:border-[#1E355E] bg-white dark:bg-[#182B4D] text-[#172B4D] dark:text-white px-2.5 py-1.5 text-xs font-medium"
+            >
+              <option value="" disabled>
+                {t('location.chooseCampusOption')}
+              </option>
+              {CAMPUS_LOCATIONS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
 
@@ -358,13 +422,13 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
             isNeedCash ? 'text-[#DCEBFF]' : 'text-[#173B72] dark:text-slate-300'
           }`}
         >
-          Remarks (optional)
+          {t('actions.remarksLabel')}
         </label>
         <input
           id={`remarks-${mode}`}
           type="text"
           maxLength={200}
-          placeholder="e.g. Near Central Library gate"
+          placeholder={t('actions.remarksPlaceholder')}
           value={remarks}
           onChange={(e) => setRemarks(e.target.value)}
           disabled={isSubmitting}
@@ -399,7 +463,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
               : 'bg-white dark:bg-[#182B4D] text-[#718096] dark:text-slate-300 border border-[#DCEBFF] dark:border-[#1E355E]'
           }`}
         >
-          Cancel
+          {t('common.cancel')}
         </button>
         <button
           type="submit"
@@ -410,11 +474,7 @@ const InlineRequestForm: React.FC<InlineFormProps> = ({
               : 'bg-[#2563EB] text-white hover:bg-[#173B72]'
           }`}
         >
-          {isSubmitting
-            ? 'Submitting...'
-            : isNeedCash
-            ? 'Submit Request'
-            : 'Submit Offer'}
+          {isSubmitting ? t('actions.submitting') : t('actions.submitRequest')}
         </button>
       </div>
     </form>
@@ -430,6 +490,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
   onRetryLocation,
   onRequestSubmitted,
 }) => {
+  const { t } = useTranslation();
   const [openForm, setOpenForm] = useState<TransactionRequestType | null>(null);
   const [feedback, setFeedback] = useState<{
     type: TransactionRequestType;
@@ -506,17 +567,17 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-bold tracking-tight leading-tight">
-                  Need Cash?
+                  {t('actions.needCashQuestion')}
                 </h2>
                 <p className="text-[11px] sm:text-xs text-[#DCEBFF] mt-1 leading-snug">
-                  Find someone nearby who can give you cash.
+                  {t('actions.needCashCardDesc')}
                 </p>
               </div>
             </div>
 
             <div className="relative mt-4 flex justify-center">
               <span className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-4 py-1.5 rounded-full bg-white text-[#2563EB] text-xs font-bold shadow-xs group-hover:bg-[#EAF2FF] transition-colors">
-                Find Cash
+                {t('actions.findCash')}
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </span>
             </div>
@@ -570,17 +631,17 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-bold tracking-tight leading-tight">
-                  Have Cash?
+                  {t('actions.haveCashQuestion')}
                 </h2>
                 <p className="text-[11px] sm:text-xs text-[#718096] dark:text-slate-300 mt-1 leading-snug">
-                  Help someone nearby by providing cash.
+                  {t('actions.haveCashCardDesc')}
                 </p>
               </div>
             </div>
 
             <div className="relative mt-4 flex justify-center">
               <span className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-4 py-1.5 rounded-full bg-[#2563EB] text-white text-xs font-bold shadow-xs group-hover:bg-[#173B72] transition-colors">
-                Offer Cash
+                {t('actions.offerCash')}
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </span>
             </div>
@@ -604,7 +665,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            aria-label="Dismiss message"
+            aria-label={t('actions.dismiss')}
             className="p-0.5 rounded-md hover:bg-black/5 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />

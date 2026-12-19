@@ -1,10 +1,16 @@
 import type {
   AcceptMatchResponse,
+  AdminExchangeAnalyticsResponse,
+  AdminUserRecord,
+  AuditLogRecord,
   AuthUser,
+  ChatConversation,
+  ChatMessage,
   ConfirmCompletionResponse,
   Coordinates,
   DashboardStats,
   ExchangeOpportunity,
+  ExchangeRatingItem,
   MatchSuggestion,
   ModeratorOverviewResponse,
   MyOtpResponse,
@@ -12,8 +18,12 @@ import type {
   NotificationItem,
   SubmitTransactionRequestPayload,
   SubmitTransactionRequestResponse,
+  SupportTicketCategory,
+  SupportTicketRecord,
+  SupportTicketStatus,
   TransactionRecord,
   TransactionRequestRecord,
+  UserRole,
 } from '../types/onpay';
 import { calculateDistanceMeters, fuzzCoordinateForPrivacy } from '../utils/geo';
 
@@ -42,12 +52,15 @@ export interface RequestOtpResponse {
   cooldownSeconds: number;
 }
 
-export async function requestEmailOtp(email: string): Promise<RequestOtpResponse> {
+export async function requestEmailOtp(
+  email: string,
+  portal?: UserRole
+): Promise<RequestOtpResponse> {
   const res = await fetch(apiUrl('/api/auth/request-otp'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ email }),
+    body: JSON.stringify(portal ? { email, portal } : { email }),
   });
 
   const contentType = res.headers.get('content-type') || '';
@@ -75,12 +88,16 @@ export async function requestEmailOtp(email: string): Promise<RequestOtpResponse
   return data;
 }
 
-export async function verifyEmailOtp(email: string, otp: string): Promise<AuthUser> {
+export async function verifyEmailOtp(
+  email: string,
+  otp: string,
+  portal?: UserRole
+): Promise<AuthUser> {
   const res = await fetch(apiUrl('/api/auth/verify-otp'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ email, otp }),
+    body: JSON.stringify(portal ? { email, otp, portal } : { email, otp }),
   });
 
   const data = (await res.json().catch(() => ({}))) as { user?: AuthUser; error?: string };
@@ -362,6 +379,46 @@ export async function resolveDispute(
   }
 }
 
+export async function runModeratorMisuseScan(): Promise<{
+  evaluatedUsers: number;
+  flaggedUsers: number;
+}> {
+  const res = await fetch(apiUrl('/api/moderator/misuse-flags/evaluate'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({}),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    evaluatedUsers?: number;
+    flaggedUsers?: number;
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to run misuse detection scan.');
+  }
+  return {
+    evaluatedUsers: data.evaluatedUsers ?? 0,
+    flaggedUsers: data.flaggedUsers ?? 0,
+  };
+}
+
+export async function reviewModeratorMisuseFlag(
+  flagId: string,
+  reviewStatus: 'REVIEWED' | 'DISMISSED'
+): Promise<void> {
+  const res = await fetch(apiUrl(`/api/moderator/misuse-flags/${encodeURIComponent(flagId)}/review`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ reviewStatus }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update misuse flag.');
+  }
+}
+
 export async function fetchDashboardStats(): Promise<DashboardStats> {
   const res = await fetch(apiUrl('/api/stats'), {
     credentials: 'include',
@@ -380,4 +437,410 @@ export async function fetchNotifications(): Promise<NotificationItem[]> {
     return [];
   }
   return (await res.json()) as NotificationItem[];
+}
+
+export async function loginAdmin(email: string, password: string): Promise<AuthUser> {
+  const res = await fetch(apiUrl('/api/admin/auth/login'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ email, password }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { user?: AuthUser; error?: string };
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || 'Administrator authentication failed.');
+  }
+  return data.user;
+}
+
+export async function fetchAdminUsers(search: string = ''): Promise<AdminUserRecord[]> {
+  const q = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+  const res = await fetch(apiUrl(`/api/admin/users${q}`), {
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    users?: AdminUserRecord[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Access denied (${res.status})`);
+  }
+  return data.users ?? [];
+}
+
+export async function fetchMySupportTickets(): Promise<SupportTicketRecord[]> {
+  const res = await fetch(apiUrl('/api/support/tickets/mine'), {
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    throw new Error('Failed to load your support tickets.');
+  }
+  const data = (await res.json()) as { tickets?: SupportTicketRecord[] };
+  return data.tickets ?? [];
+}
+
+export async function createSupportTicket(payload: {
+  category: SupportTicketCategory;
+  transactionId?: string;
+  description: string;
+  evidenceNote?: string;
+}): Promise<SupportTicketRecord> {
+  const res = await fetch(apiUrl('/api/support/tickets'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ticket?: SupportTicketRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.ticket) {
+    throw new Error(data.error || 'Failed to submit issue report.');
+  }
+  return data.ticket;
+}
+
+export async function addSupportTicketFollowup(
+  ticketId: string,
+  followup: string
+): Promise<SupportTicketRecord> {
+  const res = await fetch(
+    apiUrl(`/api/support/tickets/${encodeURIComponent(ticketId)}/followup`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ followup }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    ticket?: SupportTicketRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.ticket) {
+    throw new Error(data.error || 'Failed to add follow-up.');
+  }
+  return data.ticket;
+}
+
+export async function fetchAdminSupportTickets(): Promise<SupportTicketRecord[]> {
+  const res = await fetch(apiUrl('/api/admin/support-tickets'), {
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    tickets?: SupportTicketRecord[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to load support tickets (${res.status})`);
+  }
+  return data.tickets ?? [];
+}
+
+export async function respondToSupportTicket(
+  ticketId: string,
+  payload: {
+    status: SupportTicketStatus;
+    adminResponse?: string;
+    internalNote?: string;
+  }
+): Promise<SupportTicketRecord> {
+  const res = await fetch(
+    apiUrl(`/api/admin/support-tickets/${encodeURIComponent(ticketId)}/respond`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    ticket?: SupportTicketRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.ticket) {
+    throw new Error(data.error || 'Failed to update support ticket.');
+  }
+  return data.ticket;
+}
+
+export async function submitExchangeRating(
+  exchangeId: string,
+  rating: number,
+  comment?: string
+): Promise<ExchangeRatingItem> {
+  const res = await fetch(
+    apiUrl(`/api/exchanges/${encodeURIComponent(exchangeId)}/ratings`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ rating, comment }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    rating?: ExchangeRatingItem;
+    error?: string;
+  };
+  if (!res.ok || !data.rating) {
+    throw new Error(data.error || 'Failed to submit rating.');
+  }
+  return data.rating;
+}
+
+export async function fetchStudentExchangeHistory(status: string = 'ALL'): Promise<{
+  exchanges: TransactionRecord[];
+  pendingRequests: Array<{
+    id: string;
+    transactionType: string;
+    amountInr: number;
+    campusLocation: string;
+    remarks: string;
+    status: string;
+    createdAt: string;
+    expiresAt: string;
+  }>;
+}> {
+  const res = await fetch(
+    apiUrl(`/api/students/me/exchange-history?status=${encodeURIComponent(status)}`),
+    { credentials: 'include' }
+  );
+  if (!res.ok) {
+    throw new Error('Failed to load exchange history.');
+  }
+  return (await res.json()) as {
+    exchanges: TransactionRecord[];
+    pendingRequests: Array<{
+      id: string;
+      transactionType: string;
+      amountInr: number;
+      campusLocation: string;
+      remarks: string;
+      status: string;
+      createdAt: string;
+      expiresAt: string;
+    }>;
+  };
+}
+
+export async function fetchAdminExchangeAnalytics(filters: {
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+  campus?: string;
+}): Promise<AdminExchangeAnalyticsResponse> {
+  const params = new URLSearchParams();
+  if (filters.startDate) params.set('startDate', filters.startDate);
+  if (filters.endDate) params.set('endDate', filters.endDate);
+  if (filters.status && filters.status !== 'ALL') params.set('status', filters.status);
+  if (filters.campus && filters.campus !== 'ALL') params.set('campus', filters.campus);
+  const qs = params.toString();
+  const res = await fetch(apiUrl(`/api/admin/analytics/exchanges${qs ? `?${qs}` : ''}`), {
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as AdminExchangeAnalyticsResponse & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to load exchange analytics (${res.status})`);
+  }
+  return data;
+}
+
+export function getAdminExportUrl(
+  format: 'csv' | 'pdf',
+  filters: { startDate?: string; endDate?: string; status?: string }
+): string {
+  const params = new URLSearchParams();
+  if (filters.startDate) params.set('startDate', filters.startDate);
+  if (filters.endDate) params.set('endDate', filters.endDate);
+  if (filters.status && filters.status !== 'ALL') params.set('status', filters.status);
+  const qs = params.toString();
+  return apiUrl(`/api/admin/exports/exchanges.${format}${qs ? `?${qs}` : ''}`);
+}
+
+export async function changeAdminUserRole(userId: string, role: UserRole): Promise<void> {
+  const res = await fetch(apiUrl(`/api/admin/users/${encodeURIComponent(userId)}/role`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ role }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to change user role (${res.status})`);
+  }
+}
+
+export async function fetchAdminAuditLogs(page: number = 1): Promise<{
+  logs: AuditLogRecord[];
+  total: number;
+}> {
+  const res = await fetch(apiUrl(`/api/admin/audit-logs?page=${page}&limit=20`), {
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    logs?: AuditLogRecord[];
+    total?: number;
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Access denied (${res.status})`);
+  }
+  return { logs: data.logs ?? [], total: data.total ?? 0 };
+}
+
+export async function blockUserAsModerator(
+  userId: string,
+  blocked: boolean,
+  reason: string
+): Promise<void> {
+  const res = await fetch(apiUrl(`/api/moderator/users/${encodeURIComponent(userId)}/block`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ blocked, reason }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to update user block status (${res.status})`);
+  }
+}
+
+export async function removeListingAsModerator(
+  listingId: string,
+  reason: string
+): Promise<void> {
+  const res = await fetch(
+    apiUrl(`/api/moderator/listings/${encodeURIComponent(listingId)}/remove`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ reason }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to remove listing (${res.status})`);
+  }
+}
+
+export async function updateStudentProfile(payload: {
+  fullName?: string;
+  username?: string;
+  upiId?: string;
+}): Promise<AuthUser> {
+  const res = await fetch(apiUrl('/api/profile'), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as { user?: AuthUser; error?: string };
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || 'Failed to update profile.');
+  }
+  return data.user;
+}
+
+export async function revealOwnUpiId(): Promise<string | null> {
+  const res = await fetch(apiUrl('/api/profile/reveal-upi'), {
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as { upiId?: string | null; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to reveal UPI ID.');
+  }
+  return data.upiId ?? null;
+}
+
+export async function fetchConversations(): Promise<ChatConversation[]> {
+  const res = await fetch(apiUrl('/api/chats/conversations'), {
+    credentials: 'include',
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    conversations?: ChatConversation[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to load conversations.');
+  }
+  return data.conversations ?? [];
+}
+
+export async function openConversationForExchange(exchangeId: string): Promise<string> {
+  const res = await fetch(
+    apiUrl(`/api/chats/conversations/for-exchange/${encodeURIComponent(exchangeId)}`),
+    {
+      method: 'POST',
+      credentials: 'include',
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    conversationId?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.conversationId) {
+    throw new Error(data.error || 'Failed to open exchange chat.');
+  }
+  return data.conversationId;
+}
+
+export async function fetchConversationMessages(conversationId: string): Promise<{
+  conversationId: string;
+  exchangeId: string;
+  exchangeStatus: string;
+  exchanges: Array<{ id: string; status: string; amountInr: number; createdAt: string }>;
+  canSend: boolean;
+  messages: ChatMessage[];
+}> {
+  const res = await fetch(
+    apiUrl(`/api/chats/conversations/${encodeURIComponent(conversationId)}/messages`),
+    { credentials: 'include' }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    conversationId?: string;
+    exchangeId?: string;
+    exchangeStatus?: string;
+    exchanges?: Array<{ id: string; status: string; amountInr: number; createdAt: string }>;
+    canSend?: boolean;
+    messages?: ChatMessage[];
+    error?: string;
+  };
+  if (!res.ok || !data.conversationId) {
+    throw new Error(data.error || 'Failed to load messages.');
+  }
+  return {
+    conversationId: data.conversationId,
+    exchangeId: data.exchangeId ?? '',
+    exchangeStatus: data.exchangeStatus ?? '',
+    exchanges: data.exchanges ?? [],
+    canSend: Boolean(data.canSend),
+    messages: data.messages ?? [],
+  };
+}
+
+export async function sendConversationMessage(
+  conversationId: string,
+  content: string
+): Promise<ChatMessage> {
+  const res = await fetch(
+    apiUrl(`/api/chats/conversations/${encodeURIComponent(conversationId)}/messages`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ content }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    message?: ChatMessage;
+    error?: string;
+  };
+  if (!res.ok || !data.message) {
+    throw new Error(data.error || 'Failed to send message.');
+  }
+  return data.message;
 }

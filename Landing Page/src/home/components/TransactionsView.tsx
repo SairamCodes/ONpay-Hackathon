@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useTranslation } from 'react-i18next';
+import { SpeakButton } from '../../components/SpeakButton';
 import {
   AlertCircle,
   AlertTriangle,
@@ -17,6 +19,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Star,
   Wallet,
   X,
   XCircle,
@@ -27,21 +30,31 @@ import {
   acceptTransaction,
   cancelTransaction,
   cancelTransactionRequest,
+  changeAdminUserRole,
   confirmTransactionCompletion,
+  fetchAdminAuditLogs,
+  fetchAdminUsers,
   fetchModeratorOverview,
   generateMyExchangeOtp,
   markCashHandedOver,
   markUpiSent,
   raiseDispute,
   resolveDispute,
+  reviewModeratorMisuseFlag,
+  runModeratorMisuseScan,
+  submitExchangeRating,
 } from '../services/onpayApi';
 import type {
+  AdminUserRecord,
+  AuditLogRecord,
   MatchSuggestion,
   ModeratorOverviewResponse,
   TransactionRecord,
   TransactionRequestRecord,
+  UserRole,
 } from '../types/onpay';
 import { formatDistance, formatInr } from '../utils/geo';
+import { SupportSection } from './SupportSection';
 import { UserAvatar } from './UserAvatar';
 
 interface TransactionsViewProps {
@@ -89,6 +102,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onBackHome,
 }) => {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
@@ -102,6 +116,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [disputeReason, setDisputeReason] = useState('');
   const [modData, setModData] = useState<ModeratorOverviewResponse | null>(null);
   const [modNote, setModNote] = useState('');
+  const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [historyFilter, setHistoryFilter] = useState<string>('ALL');
+  const [ratingDrafts, setRatingDrafts] = useState<Record<string, { rating: number; comment: string }>>({});
 
   const pendingRequest = requests.find((r) => r.status === 'PENDING') ?? null;
   const activeTransactions = transactions.filter((t) =>
@@ -109,7 +127,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       t.status
     )
   );
-  const completedTransactions = transactions.filter((t) => t.status === 'COMPLETED');
   const closedTransactions = transactions.filter((t) =>
     ['CANCELLED', 'EXPIRED'].includes(t.status)
   );
@@ -121,6 +138,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       .then(setModData)
       .catch(() => {});
   }, [user?.isModerator, transactions]);
+
+  useEffect(() => {
+    if (!user?.isAdmin) return;
+    Promise.all([fetchAdminUsers(), fetchAdminAuditLogs(1)])
+      .then(([usersList, auditRes]) => {
+        setAdminUsers(usersList);
+        setAuditLogs(auditRes.logs);
+      })
+      .catch(() => {});
+  }, [user?.isAdmin, transactions]);
 
   const runAction = async (key: string, fn: () => Promise<void>) => {
     setBusyId(key);
@@ -148,10 +175,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-[#172B4D] dark:text-white">
-            Transactions &amp; Requests
+            {t('transactions.title')}
           </h1>
           <p className="text-xs text-[#718096] dark:text-slate-400">
-            Independent private OTP cross-verification, UPI coordination, and permanent history.
+            {t('transactions.subtitle')}
           </p>
         </div>
         <button
@@ -160,7 +187,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] text-xs font-semibold text-[#172B4D] dark:text-slate-200 hover:bg-[#EAF2FF] dark:hover:bg-[#182B4D] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Home
+          {t('common.backToHome')}
         </button>
       </div>
 
@@ -177,10 +204,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       {actionStatus && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{actionStatus}</span>
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{actionStatus}</span>
+          </span>
+          <SpeakButton text={actionStatus} />
         </div>
       )}
 
@@ -195,13 +225,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           {pendingRequest && (
             <section className="space-y-3">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
-                Active Pending Request
+                {t('transactions.activePendingTitle')}
               </h2>
               <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#DCEBFF] dark:border-[#1E355E] p-4 flex flex-wrap items-center justify-between gap-4 shadow-xs">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EAF2FF] text-[#2563EB] dark:bg-[#182B4D] dark:text-[#60A5FA]">
-                      {pendingRequest.transaction_type === 'NEED_CASH' ? 'Need Cash' : 'Have Cash'}
+                      {pendingRequest.transaction_type === 'NEED_CASH' ? t('actions.needCash') : t('actions.haveCash')}
                     </span>
                     <span className="text-base font-bold text-[#172B4D] dark:text-white">
                       {formatInr(pendingRequest.amount)}
@@ -235,7 +265,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   ) : (
                     <XCircle className="w-3.5 h-3.5" />
                   )}
-                  Cancel Request
+                  {t('transactions.cancelRequest')}
                 </button>
               </div>
 
@@ -244,7 +274,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D] dark:text-white">
                     <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                    <span>Top Match Suggestions ({suggestions.length}/3)</span>
+                    <span>{t('transactions.topSuggestions')} ({suggestions.length}/3)</span>
                   </div>
                   {suggestions.length > 0 && (
                     <label className="inline-flex items-center gap-2 text-xs text-[#475569] dark:text-slate-300 cursor-pointer">
@@ -255,13 +285,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         className="rounded border-[#DCEBFF]"
                       />
                       <span>
-                        I agree to the{' '}
+                        {t('transactions.agreeTerms')}{' '}
                         <button
                           type="button"
                           onClick={() => setShowTermsModal(true)}
                           className="text-[#2563EB] dark:text-[#60A5FA] font-semibold underline cursor-pointer"
                         >
-                          Exchange Terms
+                          ({t('transactions.acceptTermsBtn')})
                         </button>
                       </span>
                     </label>
@@ -338,7 +368,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           ) : (
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           )}
-                          Accept Match
+                          {t('transactions.acceptMatch')}
                         </button>
                       </div>
                     ))}
@@ -351,17 +381,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           {/* Active Exchanges */}
           <section className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
-              Active Exchanges ({activeTransactions.length})
+              {t('transactions.activeExchanges')} ({activeTransactions.length})
             </h2>
 
             {activeTransactions.length === 0 ? (
               <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-6 text-center">
                 <ReceiptText className="w-7 h-7 text-[#2563EB] dark:text-[#60A5FA] mx-auto mb-2 opacity-80" />
                 <p className="text-sm font-bold text-[#172B4D] dark:text-white">
-                  No active exchanges
+                  {t('transactions.noActiveExchanges')}
                 </p>
                 <p className="text-xs text-[#718096] dark:text-slate-400 mt-1">
-                  Accept one of your top-3 suggestions to start an exchange.
+                  {t('transactions.noActiveHint')}
                 </p>
               </div>
             ) : (
@@ -490,8 +520,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             </p>
                           )}
 
-                          <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-200">
-                            NEVER SHARE YOUR OTP BEFORE COMPLETING AND VERIFYING YOUR SIDE OF THE PAYMENT EXCHANGE.
+                          <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                            <span>{t('transactions.otpWarning')}</span>
+                            <SpeakButton text={t('transactions.otpWarning')} />
                           </div>
                         </div>
                       )}
@@ -616,7 +647,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                     }
                                     className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#173B72] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                                   >
-                                    Mark UPI Sent
+                                    {t('transactions.markUpiSent')}
                                   </button>
                                 </>
                               ) : (
@@ -640,7 +671,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                   }
                                   className="w-full py-2.5 rounded-xl bg-[#16A36A] hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                                 >
-                                  Mark Cash Handed Over
+                                  {t('transactions.markCashHanded')}
                                 </button>
                               ) : (
                                 <p className="text-xs text-[#718096] dark:text-slate-300">
@@ -728,7 +759,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
                               >
                                 <ShieldAlert className="w-3.5 h-3.5" />
-                                Raise Dispute
+                                {t('transactions.raiseDispute')}
                               </button>
                             </div>
 
@@ -743,7 +774,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 }
                                 className="text-rose-600 dark:text-rose-400 font-semibold hover:underline disabled:opacity-50 cursor-pointer"
                               >
-                                Cancel Exchange
+                                {t('transactions.cancelExchange')}
                               </button>
                             )}
                           </div>
@@ -840,43 +871,371 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     ))
                 )}
               </div>
+
+              {/* Misuse Detection Flags */}
+              <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#172B4D] dark:text-white">
+                    Flagged Users &amp; Misuse Alerts (
+                    {modData.misuseFlags.filter((f) => f.review_status === 'OPEN').length} Open)
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === 'mod:scan'}
+                    onClick={() =>
+                      runAction('mod:scan', async () => {
+                        const res = await runModeratorMisuseScan();
+                        setActionStatus(
+                          `Misuse scan complete: evaluated ${res.evaluatedUsers} active users, flagged ${res.flaggedUsers}.`
+                        );
+                        const updated = await fetchModeratorOverview();
+                        setModData(updated);
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-[11px] font-semibold hover:bg-[#173B72] disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Run 24h Detection Scan
+                  </button>
+                </div>
+
+                {modData.misuseFlags.length === 0 ? (
+                  <p className="text-xs text-[#718096] dark:text-slate-400">
+                    No misuse flags recorded.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {modData.misuseFlags.map((flag) => (
+                      <div
+                        key={flag.id}
+                        className="p-3 rounded-xl bg-[#F4F8FF] dark:bg-[#0F1B33] space-y-1.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-bold text-[#172B4D] dark:text-white">
+                            {flag.user_name} ({flag.user_email || flag.user_id}) &bull;{' '}
+                            <span className="text-[#2563EB] dark:text-[#60A5FA]">
+                              {flag.rule_code}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                flag.severity === 'HIGH'
+                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              }`}
+                            >
+                              {flag.severity}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              {flag.review_status}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-[#475569] dark:text-slate-300">{flag.reason}</p>
+                        {flag.evidence?.timestamps && flag.evidence.timestamps.length > 0 && (
+                          <p className="text-[11px] text-[#718096] dark:text-slate-400">
+                            Events: {flag.evidence.count ?? flag.evidence.timestamps.length} &bull; Latest:{' '}
+                            {new Date(
+                              flag.evidence.timestamps[flag.evidence.timestamps.length - 1]
+                            ).toLocaleString()}
+                          </p>
+                        )}
+                        {flag.review_status === 'OPEN' && (
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runAction(`flag:${flag.id}:rev`, async () => {
+                                  await reviewModeratorMisuseFlag(flag.id, 'REVIEWED');
+                                  const updated = await fetchModeratorOverview();
+                                  setModData(updated);
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-[#16A36A] text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              Mark Reviewed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runAction(`flag:${flag.id}:dis`, async () => {
+                                  await reviewModeratorMisuseFlag(flag.id, 'DISMISSED');
+                                  const updated = await fetchModeratorOverview();
+                                  setModData(updated);
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-slate-600 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </section>
           )}
 
-          {/* Completed Transactions */}
-          <section className="space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
-              Completed Transactions ({completedTransactions.length})
-            </h2>
+          {/* Admin-Only Security & Audit Logs */}
+          {user?.isAdmin && (
+            <section className="space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
+                Admin Security &amp; Audit Logs
+              </h2>
 
-            {completedTransactions.length === 0 ? (
-              <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-5 text-center text-xs text-[#718096] dark:text-slate-400">
-                No completed transactions yet.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {completedTransactions.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <UserAvatar preference={tx.otherParticipant.avatarPreference} size="sm" />
+              <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-4 space-y-3">
+                <div className="text-xs font-bold text-[#172B4D] dark:text-white">
+                  User Role Management ({adminUsers.length} Users)
+                </div>
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {adminUsers.map((u) => (
+                    <div
+                      key={u.id}
+                      className="p-2.5 rounded-xl bg-[#F4F8FF] dark:bg-[#0F1B33] flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
                       <div>
-                        <div className="text-sm font-bold text-[#172B4D] dark:text-white">
-                          {tx.otherParticipant.fullName} &bull; {formatInr(tx.amountInr)}
+                        <div className="font-bold text-[#172B4D] dark:text-white">
+                          {u.fullName} ({u.email})
                         </div>
                         <div className="text-[11px] text-[#718096] dark:text-slate-400">
-                          {tx.myRole === 'NEED_CASH' ? 'Received Cash' : 'Provided Cash'} &bull;{' '}
-                          Completed {tx.completedAt ? new Date(tx.completedAt).toLocaleString() : ''}
+                          Role: {u.role} {u.isBlocked ? '• BLOCKED' : ''}
+                          {u.maskedPhone ? ` • ${u.maskedPhone}` : ''}
                         </div>
                       </div>
+                      <select
+                        aria-label={`Role for ${u.email}`}
+                        value={u.role}
+                        onChange={(e) => {
+                          const nextRole = e.target.value as UserRole;
+                          runAction(`admin:role:${u.id}`, async () => {
+                            await changeAdminUserRole(u.id, nextRole);
+                            const [usersList, auditRes] = await Promise.all([
+                              fetchAdminUsers(),
+                              fetchAdminAuditLogs(1),
+                            ]);
+                            setAdminUsers(usersList);
+                            setAuditLogs(auditRes.logs);
+                          });
+                        }}
+                        className="rounded-lg border border-[#DCEBFF] dark:border-[#1E355E] bg-white dark:bg-[#12203B] px-2 py-1 text-xs font-semibold"
+                      >
+                        <option value="STUDENT">STUDENT</option>
+                        <option value="CAMPUS_MODERATOR">CAMPUS_MODERATOR</option>
+                        <option value="ADMIN">ADMIN</option>
+                      </select>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      COMPLETED
-                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-4 space-y-3">
+                <div className="text-xs font-bold text-[#172B4D] dark:text-white">
+                  Recent Audit Trail ({auditLogs.length})
+                </div>
+                {auditLogs.length === 0 ? (
+                  <p className="text-xs text-[#718096] dark:text-slate-400">
+                    No audit entries recorded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {auditLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="p-2.5 rounded-xl bg-[#F4F8FF] dark:bg-[#0F1B33] text-xs space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-[#172B4D] dark:text-white">
+                            {log.action} &bull; {log.targetType}:{log.targetId}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              log.outcome === 'SUCCESS'
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            }`}
+                          >
+                            {log.outcome}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#718096] dark:text-slate-400">
+                          Actor: {log.actorUserId} ({log.actorRole}) &bull;{' '}
+                          {new Date(log.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                    ))}
                   </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Completed Transactions & Two-Way Ratings */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
+                {t('transactions.historyTitle')} ({transactions.length})
+              </h2>
+              <div className="flex flex-wrap gap-1.5">
+                {([
+                  { key: 'ALL', label: t('transactions.filterAll') },
+                  { key: 'IN_PROGRESS', label: t('transactions.filterInProgress') },
+                  { key: 'COMPLETED', label: t('transactions.filterCompleted') },
+                  { key: 'CANCELLED', label: t('transactions.filterCancelled') },
+                  { key: 'DISPUTED', label: t('transactions.filterDisputed') },
+                ] as const).map((flt) => (
+                  <button
+                    key={flt.key}
+                    type="button"
+                    onClick={() => setHistoryFilter(flt.key)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                      historyFilter === flt.key
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] text-[#475569] dark:text-slate-300'
+                    }`}
+                  >
+                    {flt.label}
+                  </button>
                 ))}
+              </div>
+            </div>
+
+            {transactions.filter((tx) => {
+              if (historyFilter === 'ALL') return true;
+              if (historyFilter === 'IN_PROGRESS') {
+                return ['MATCHED', 'ACCEPTED', 'UPI_SENT', 'CASH_HANDED_OVER', 'ACTIVE'].includes(tx.status);
+              }
+              return tx.status === historyFilter;
+            }).length === 0 ? (
+              <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-5 text-center text-xs text-[#718096] dark:text-slate-400">
+                {t('transactions.noHistoryFilter')}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {transactions
+                  .filter((tx) => {
+                    if (historyFilter === 'ALL') return true;
+                    if (historyFilter === 'IN_PROGRESS') {
+                      return ['MATCHED', 'ACCEPTED', 'UPI_SENT', 'CASH_HANDED_OVER', 'ACTIVE'].includes(tx.status);
+                    }
+                    return tx.status === historyFilter;
+                  })
+                  .map((tx) => {
+                    const draft = ratingDrafts[tx.id] ?? { rating: 5, comment: '' };
+                    return (
+                      <div
+                        key={tx.id}
+                        className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <UserAvatar preference={tx.otherParticipant.avatarPreference} size="sm" />
+                            <div>
+                              <div className="text-sm font-bold text-[#172B4D] dark:text-white">
+                                {tx.otherParticipant.fullName} &bull; {formatInr(tx.amountInr)}
+                              </div>
+                              <div className="text-[11px] text-[#718096] dark:text-slate-400">
+                                {tx.myRole === 'NEED_CASH' ? 'Received Cash' : 'Provided Cash'} &bull; Trust{' '}
+                                {tx.otherParticipant.trustScore ?? 75}/100 &bull;{' '}
+                                {new Date(tx.createdAt).toLocaleDateString()}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            {tx.status}
+                          </span>
+                        </div>
+
+                        {tx.status === 'COMPLETED' && (
+                          <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#0F1B33] border border-[#DCEBFF] dark:border-[#1E355E] p-3 space-y-2 text-xs">
+                            {tx.myRating ? (
+                              <div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                <span>
+                                  Your Rating: {'★'.repeat(tx.myRating.rating)} ({tx.myRating.rating}/5)
+                                  {tx.myRating.comment ? ` — "${tx.myRating.comment}"` : ''}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-[#172B4D] dark:text-white">
+                                    Rate {tx.otherParticipant.firstName}
+                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                      <button
+                                        key={star}
+                                        type="button"
+                                        onClick={() =>
+                                          setRatingDrafts((p) => ({
+                                            ...p,
+                                            [tx.id]: { ...draft, rating: star },
+                                          }))
+                                        }
+                                        aria-label={`Rate ${star} stars`}
+                                        className="cursor-pointer"
+                                      >
+                                        <Star
+                                          className={`w-4 h-4 ${
+                                            star <= draft.rating
+                                              ? 'fill-amber-400 text-amber-400'
+                                              : 'text-slate-300 dark:text-slate-600'
+                                          }`}
+                                        />
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    value={draft.comment}
+                                    onChange={(e) =>
+                                      setRatingDrafts((p) => ({
+                                        ...p,
+                                        [tx.id]: { ...draft, comment: e.target.value },
+                                      }))
+                                    }
+                                    placeholder="Optional feedback..."
+                                    className="flex-1 rounded-lg border border-[#DCEBFF] dark:border-[#1E355E] bg-white dark:bg-[#12203B] px-2.5 py-1.5 text-xs"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={busyId === `rate:${tx.id}`}
+                                    onClick={() =>
+                                      runAction(`rate:${tx.id}`, async () => {
+                                        await submitExchangeRating(
+                                          tx.id,
+                                          draft.rating,
+                                          draft.comment.trim() || undefined
+                                        );
+                                        setActionStatus(t('transactions.ratingRecorded'));
+                                      })
+                                    }
+                                    className="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white font-bold cursor-pointer"
+                                  >
+                                    {t('transactions.submitRating')}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {tx.otherRating && (
+                              <div className="pt-1 border-t border-[#DCEBFF] dark:border-[#1E355E] text-[11px] text-[#475569] dark:text-slate-300">
+                                Rating received from {tx.otherParticipant.firstName}:{' '}
+                                <span className="font-bold text-amber-600 dark:text-amber-400">
+                                  {'★'.repeat(tx.otherRating.rating)} ({tx.otherRating.rating}/5)
+                                </span>
+                                {tx.otherRating.comment ? ` — "${tx.otherRating.comment}"` : ''}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </section>
@@ -918,6 +1277,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </div>
             </section>
           )}
+          {/* Help & Support / Report an Issue */}
+          <SupportSection transactions={transactions} />
         </>
       )}
 

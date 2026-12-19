@@ -5,6 +5,7 @@ import {
   clampRadiusKm,
   fuzzCoordinateForPrivacy,
 } from '../utils/geo.js';
+import { maskPhoneNumber, maskUpiId } from '../utils/privacy.js';
 
 function formatTimeAgo(dateVal) {
   const diffMs = Math.max(0, Date.now() - new Date(dateVal).getTime());
@@ -45,6 +46,12 @@ export async function getNearbyUsers(req, res) {
          u.full_name,
          u.avatar_preference,
          u.nearby_visibility,
+         u.phone_number,
+         u.upi_id,
+         u.trust_score,
+         u.trust_provisional,
+         u.average_rating,
+         u.rating_count,
          (
            SELECT COUNT(*)::int
            FROM transactions t
@@ -81,9 +88,14 @@ export async function getNearbyUsers(req, res) {
         amountInr: Number(row.amount),
         availability: 'available',
         campusArea: row.location_label || 'Main Campus',
-        rating: 5.0,
+        rating: row.average_rating !== null && row.average_rating !== undefined ? Number(row.average_rating) : 5.0,
+        ratingCount: Number(row.rating_count ?? 0),
+        trustScore: Number(row.trust_score ?? 75),
+        trustProvisional: row.trust_provisional !== false,
         completedExchanges: Number(row.completed_exchanges ?? 0),
         nearbyVisibility: Boolean(row.nearby_visibility),
+        maskedPhone: maskPhoneNumber(row.phone_number),
+        maskedUpiId: maskUpiId(row.upi_id),
         lastUpdatedIso: new Date(row.updated_at).toISOString(),
       });
     }
@@ -116,7 +128,13 @@ export async function getOpportunities(req, res) {
          cr.*,
          u.first_name,
          u.full_name,
-         u.avatar_preference
+         u.avatar_preference,
+         u.phone_number,
+         u.upi_id,
+         u.trust_score,
+         u.trust_provisional,
+         u.average_rating,
+         u.rating_count
        FROM cash_requests cr
        JOIN users u ON u.id = cr.user_id
        WHERE cr.status = 'PENDING'
@@ -148,6 +166,12 @@ export async function getOpportunities(req, res) {
         availability: 'available',
         campusArea: row.location_label || 'Main Campus',
         note: row.remarks || 'Available for campus cash exchange.',
+        maskedPhone: maskPhoneNumber(row.phone_number),
+        maskedUpiId: maskUpiId(row.upi_id),
+        trustScore: Number(row.trust_score ?? 75),
+        trustProvisional: row.trust_provisional !== false,
+        averageRating: row.average_rating !== null && row.average_rating !== undefined ? Number(row.average_rating) : null,
+        ratingCount: Number(row.rating_count ?? 0),
         createdAtIso: new Date(row.created_at).toISOString(),
         expiresAtIso: new Date(row.expires_at).toISOString(),
         timeWindowStart: new Date(row.time_window_start).toISOString(),

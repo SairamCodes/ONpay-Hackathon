@@ -1,0 +1,629 @@
+{
+  "datasetPath": "misuse_detection_evidence/synthetic_activity_logs.csv",
+  "referenceTime": "2026-12-19T12:00:00.000Z",
+  "totalCases": 50,
+  "acceptanceThresholdRecallPercent": 80,
+  "meetsAcceptanceCriteria": true,
+  "confusionMatrix": {
+    "truePositive": 25,
+    "falsePositive": 0,
+    "trueNegative": 25,
+    "falseNegative": 0
+  },
+  "metrics": {
+    "recallPercent": 100,
+    "precisionPercent": 100,
+    "specificityPercent": 100,
+    "falsePositiveRatePercent": 0
+  },
+  "ruleCoverage": {
+    "EXCESSIVE_CANCELLATIONS": 7,
+    "EXCESSIVE_DISPUTES": 7,
+    "REPEATED_SAME_PAIR": 7,
+    "NEAR_LIMIT_MANIPULATION": 6
+  },
+  "cases": [
+    {
+      "caseId": "CASE-001",
+      "userId": "syn_user_susp_01",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "MEDIUM",
+      "explanation": "5 cancellations within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-002",
+      "userId": "syn_user_susp_02",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "MEDIUM",
+      "explanation": "6 cancellations within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-003",
+      "userId": "syn_user_susp_03",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS"
+      ],
+      "triggeringEventCount": 4,
+      "riskLevel": "MEDIUM",
+      "explanation": "4 cancellations within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-004",
+      "userId": "syn_user_susp_04",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "MEDIUM",
+      "explanation": "5 cancellations within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-005",
+      "userId": "syn_user_susp_05",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "MEDIUM",
+      "explanation": "6 cancellations within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-006",
+      "userId": "syn_user_susp_06",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS"
+      ],
+      "triggeringEventCount": 4,
+      "riskLevel": "MEDIUM",
+      "explanation": "4 cancellations within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-007",
+      "userId": "syn_user_susp_07",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "HIGH",
+      "explanation": "5 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-008",
+      "userId": "syn_user_susp_08",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "HIGH",
+      "explanation": "6 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-009",
+      "userId": "syn_user_susp_09",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 4,
+      "riskLevel": "HIGH",
+      "explanation": "4 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-010",
+      "userId": "syn_user_susp_10",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "HIGH",
+      "explanation": "5 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-011",
+      "userId": "syn_user_susp_11",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "HIGH",
+      "explanation": "6 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-012",
+      "userId": "syn_user_susp_12",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 4,
+      "riskLevel": "HIGH",
+      "explanation": "4 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-013",
+      "userId": "syn_user_susp_13",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "HIGH",
+      "explanation": "5 exchanges with counterparty syn_colluder_13 within 24h (threshold: 4)."
+    },
+    {
+      "caseId": "CASE-014",
+      "userId": "syn_user_susp_14",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "HIGH",
+      "explanation": "6 exchanges with counterparty syn_colluder_14 within 24h (threshold: 4)."
+    },
+    {
+      "caseId": "CASE-015",
+      "userId": "syn_user_susp_15",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR"
+      ],
+      "triggeringEventCount": 4,
+      "riskLevel": "HIGH",
+      "explanation": "4 exchanges with counterparty syn_colluder_15 within 24h (threshold: 4)."
+    },
+    {
+      "caseId": "CASE-016",
+      "userId": "syn_user_susp_16",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "HIGH",
+      "explanation": "5 exchanges with counterparty syn_colluder_16 within 24h (threshold: 4)."
+    },
+    {
+      "caseId": "CASE-017",
+      "userId": "syn_user_susp_17",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "HIGH",
+      "explanation": "6 exchanges with counterparty syn_colluder_17 within 24h (threshold: 4)."
+    },
+    {
+      "caseId": "CASE-018",
+      "userId": "syn_user_susp_18",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR"
+      ],
+      "triggeringEventCount": 4,
+      "riskLevel": "HIGH",
+      "explanation": "4 exchanges with counterparty syn_colluder_18 within 24h (threshold: 4)."
+    },
+    {
+      "caseId": "CASE-019",
+      "userId": "syn_user_susp_19",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "NEAR_LIMIT_MANIPULATION"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "MEDIUM",
+      "explanation": "5 requests between 90% and 99.99% of applicable limit within 24h (threshold: 5)."
+    },
+    {
+      "caseId": "CASE-020",
+      "userId": "syn_user_susp_20",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "NEAR_LIMIT_MANIPULATION"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "MEDIUM",
+      "explanation": "6 requests between 90% and 99.99% of applicable limit within 24h (threshold: 5)."
+    },
+    {
+      "caseId": "CASE-021",
+      "userId": "syn_user_susp_21",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "NEAR_LIMIT_MANIPULATION"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "MEDIUM",
+      "explanation": "5 requests between 90% and 99.99% of applicable limit within 24h (threshold: 5)."
+    },
+    {
+      "caseId": "CASE-022",
+      "userId": "syn_user_susp_22",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "NEAR_LIMIT_MANIPULATION"
+      ],
+      "triggeringEventCount": 6,
+      "riskLevel": "MEDIUM",
+      "explanation": "6 requests between 90% and 99.99% of applicable limit within 24h (threshold: 5)."
+    },
+    {
+      "caseId": "CASE-023",
+      "userId": "syn_user_susp_23",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "NEAR_LIMIT_MANIPULATION"
+      ],
+      "triggeringEventCount": 5,
+      "riskLevel": "MEDIUM",
+      "explanation": "5 requests between 90% and 99.99% of applicable limit within 24h (threshold: 5)."
+    },
+    {
+      "caseId": "CASE-024",
+      "userId": "syn_user_susp_24",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "EXCESSIVE_CANCELLATIONS",
+        "EXCESSIVE_DISPUTES"
+      ],
+      "triggeringEventCount": 8,
+      "riskLevel": "HIGH",
+      "explanation": "4 cancellations within 24h (limit: 3). 4 disputes within 24h (limit: 3)."
+    },
+    {
+      "caseId": "CASE-025",
+      "userId": "syn_user_susp_25",
+      "expectedLabel": "SUSPICIOUS",
+      "predictedLabel": "SUSPICIOUS",
+      "outcome": "TP",
+      "triggeredRules": [
+        "REPEATED_SAME_PAIR",
+        "NEAR_LIMIT_MANIPULATION"
+      ],
+      "triggeringEventCount": 9,
+      "riskLevel": "HIGH",
+      "explanation": "4 exchanges with counterparty syn_colluder_25 within 24h (threshold: 4). 5 requests between 90% and 99.99% of applicable limit within 24h (threshold: 5)."
+    },
+    {
+      "caseId": "CASE-026",
+      "userId": "syn_user_norm_26",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-027",
+      "userId": "syn_user_norm_27",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-028",
+      "userId": "syn_user_norm_28",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-029",
+      "userId": "syn_user_norm_29",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-030",
+      "userId": "syn_user_norm_30",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-031",
+      "userId": "syn_user_norm_31",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-032",
+      "userId": "syn_user_norm_32",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-033",
+      "userId": "syn_user_norm_33",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-034",
+      "userId": "syn_user_norm_34",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-035",
+      "userId": "syn_user_norm_35",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-036",
+      "userId": "syn_user_norm_36",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-037",
+      "userId": "syn_user_norm_37",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-038",
+      "userId": "syn_user_norm_38",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-039",
+      "userId": "syn_user_norm_39",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-040",
+      "userId": "syn_user_norm_40",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-041",
+      "userId": "syn_user_norm_41",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-042",
+      "userId": "syn_user_norm_42",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-043",
+      "userId": "syn_user_norm_43",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-044",
+      "userId": "syn_user_norm_44",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-045",
+      "userId": "syn_user_norm_45",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-046",
+      "userId": "syn_user_norm_46",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-047",
+      "userId": "syn_user_norm_47",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-048",
+      "userId": "syn_user_norm_48",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-049",
+      "userId": "syn_user_norm_49",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    },
+    {
+      "caseId": "CASE-050",
+      "userId": "syn_user_norm_50",
+      "expectedLabel": "NORMAL",
+      "predictedLabel": "NORMAL",
+      "outcome": "TN",
+      "triggeredRules": [],
+      "triggeringEventCount": 0,
+      "riskLevel": "NONE",
+      "explanation": "No misuse rules triggered within the rolling 24-hour window."
+    }
+  ]
+}

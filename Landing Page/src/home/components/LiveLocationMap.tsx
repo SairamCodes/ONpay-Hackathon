@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import * as maplibregl from 'maplibre-gl';
 import {
@@ -88,6 +89,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
   onSelectUser,
   onOpenUserDetails,
 }) => {
+  const { t } = useTranslation();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const selfMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -365,7 +367,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
       variants={mapEntrance}
       initial="hidden"
       animate="visible"
-      aria-label="Live Nearby Campus Map"
+      aria-label={t('map.ariaLabel')}
       className="relative w-full h-[420px] sm:h-[450px] lg:h-[465px] rounded-3xl overflow-hidden bg-[#EAF2FF] dark:bg-[#12203B] shadow-[0_12px_36px_-10px_rgba(37,99,235,0.16),0_4px_14px_-4px_rgba(23,43,77,0.06)] border border-[#E5EDF8] dark:border-[#1E355E]"
     >
       {mapError ? (
@@ -389,7 +391,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
               onClick={handleRetryMap}
               className="mt-4 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#173B72] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
             >
-              Retry Map
+              {t('map.retryMap')}
             </button>
           )}
         </div>
@@ -415,7 +417,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
               {locationLabel}
             </span>
             <span className="text-xs font-semibold text-[#172B4D]">
-              {nearbyUsers.length} people within {radiusKm} km
+              {t('map.peopleWithin', { count: nearbyUsers.length, radius: radiusKm })}
             </span>
           </div>
 
@@ -425,8 +427,8 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
               whileTap={{ scale: 0.92 }}
               type="button"
               onClick={handleRecenter}
-              aria-label="Recenter to current location"
-              title="Recenter to current location"
+              aria-label={t('map.recenter')}
+              title={t('map.recenter')}
               className="w-10 h-10 rounded-2xl bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(23,43,77,0.12)] border border-[#E5EDF8] text-[#172B4D] hover:text-[#2563EB] flex items-center justify-center transition-colors cursor-pointer"
             >
               <LocateFixed className="w-4 h-4" />
@@ -436,7 +438,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
               <button
                 type="button"
                 onClick={handleZoomIn}
-                aria-label="Zoom in"
+                aria-label={t('map.zoomIn')}
                 className="w-10 h-9 flex items-center justify-center text-[#172B4D] hover:bg-[#EAF2FF] hover:text-[#2563EB] transition-colors border-b border-[#E5EDF8] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -444,7 +446,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
               <button
                 type="button"
                 onClick={handleZoomOut}
-                aria-label="Zoom out"
+                aria-label={t('map.zoomOut')}
                 className="w-10 h-9 flex items-center justify-center text-[#172B4D] hover:bg-[#EAF2FF] hover:text-[#2563EB] transition-colors cursor-pointer"
               >
                 <Minus className="w-4 h-4" />
@@ -463,7 +465,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
           <div className="absolute bottom-3.5 left-3.5 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(23,43,77,0.12)] border border-[#E5EDF8]">
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#172B4D] pr-1">
               <Compass className="w-3.5 h-3.5 text-[#2563EB]" />
-              Search Radius
+              {t('map.searchRadius')}
             </span>
             {[0.5, 1, 1.5, 2].map((km) => (
               <button
@@ -476,7 +478,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
                     : 'text-[#718096] hover:bg-[#EAF2FF] hover:text-[#2563EB]'
                 }`}
               >
-                {km} km
+                {km} {t('map.km')}
               </button>
             ))}
           </div>
@@ -486,8 +488,8 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
             <Lock className="w-3 h-3 text-[#172B4D]" />
             <span>
               {isLiveGps && accuracyMeters !== null
-                ? `GPS ±${accuracyMeters} m · Approx. location`
-                : 'Approx. location (±100–200 m)'}
+                ? t('map.gpsAccuracy', { meters: accuracyMeters })
+                : t('map.approxLocation')}
             </span>
           </div>
         </>
@@ -497,10 +499,10 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
             <LocateFixed className="w-6 h-6 text-[#2563EB] dark:text-[#60A5FA] animate-pulse" />
           </div>
           <p className="text-sm font-bold text-[#172B4D] dark:text-white">
-            Acquiring your GPS location...
+            {t('map.acquiringGps')}
           </p>
           <p className="text-xs text-[#718096] dark:text-slate-300 mt-1 max-w-xs">
-            Allow location permission to see nearby ONPay students within 2 km.
+            {t('map.allowLocationHint')}
           </p>
         </div>
       ) : (
@@ -510,11 +512,11 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
           </div>
           <p className="text-sm font-bold text-[#172B4D] dark:text-white">
             {geoStatus === 'denied'
-              ? 'Location Permission Needed'
-              : 'GPS Currently Unavailable'}
+              ? t('map.permissionNeeded')
+              : t('map.gpsUnavailable')}
           </p>
           <p className="text-xs text-[#718096] dark:text-slate-300 mt-1 max-w-sm">
-            {geoError ?? 'Enable location access to view nearby ONPay cash exchanges.'}
+            {geoError ?? t('map.enableLocationHint')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
             <button
@@ -522,14 +524,14 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
               onClick={onRetryLocation}
               className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#173B72] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
             >
-              Retry GPS
+              {t('map.retryGps')}
             </button>
             <button
               type="button"
               onClick={onEnablePreview}
               className="px-4 py-2 rounded-xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] text-[#172B4D] dark:text-slate-200 hover:bg-[#F4F8FF] text-xs font-semibold transition-colors cursor-pointer"
             >
-              Preview Campus Map
+              {t('map.previewMap')}
             </button>
           </div>
         </div>

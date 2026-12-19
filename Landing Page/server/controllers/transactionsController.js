@@ -3,7 +3,11 @@ import { query, withTransaction } from '../config/db.js';
 import { config } from '../config/env.js';
 import { expireStaleTransactions } from '../services/matchingService.js';
 import { hydrateTransactionRecord, issueExchangeOtp } from '../services/transactionService.js';
+import { evaluateAndRecordUserMisuse } from '../services/misuseIntegrationService.js';
+import { recalculateAndSaveTrustScore } from '../services/trustScoreService.js';
 import { verifyOtpHash } from '../utils/crypto.js';
+import { canRevealCounterpartyContact } from '../utils/privacy.js';
+import { validateUuid } from '../utils/validation.js';
 
 async function loadParticipantTx(db, txId, userId, forUpdate = false) {
   const res = await db.query(
@@ -78,6 +82,7 @@ export async function acceptTransaction(req, res) {
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
     }
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
     return res.json({ transaction: outcome.transaction });
   } catch (err) {
     console.error('[ONPay Tx] acceptTransaction error:', err);
@@ -166,6 +171,7 @@ export async function markUpiSent(req, res) {
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
     }
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
     return res.json({ transaction: outcome.transaction });
   } catch (err) {
     console.error('[ONPay Tx] markUpiSent error:', err);
@@ -216,6 +222,7 @@ export async function markCashHandedOver(req, res) {
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
     }
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
     return res.json({ transaction: outcome.transaction });
   } catch (err) {
     console.error('[ONPay Tx] markCashHandedOver error:', err);
@@ -350,6 +357,8 @@ export async function confirmCompletion(req, res) {
         status: 200,
         transaction: await hydrateTransactionRecord(client, finalTxRow, req.user.id),
         pendingOtherParticipant: !bothVerified,
+        needUserId: tx.need_cash_user_id,
+        haveUserId: tx.have_cash_user_id,
         message: bothVerified
           ? 'Both participants verified! Exchange marked COMPLETED.'
           : 'Your verification is recorded. Waiting for the other participant to verify your OTP.',
@@ -358,6 +367,12 @@ export async function confirmCompletion(req, res) {
 
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
+    }
+    if (!outcome.pendingOtherParticipant) {
+      await Promise.all([
+        recalculateAndSaveTrustScore(outcome.needUserId),
+        recalculateAndSaveTrustScore(outcome.haveUserId),
+      ]).catch(() => {});
     }
     return res.json({
       transaction: outcome.transaction,
@@ -393,6 +408,8 @@ export async function cancelTransaction(req, res) {
 
       return {
         status: 200,
+        needUserId: tx.need_cash_user_id,
+        haveUserId: tx.have_cash_user_id,
         transaction: await hydrateTransactionRecord(client, updated.rows[0], req.user.id),
       };
     });
@@ -400,6 +417,11 @@ export async function cancelTransaction(req, res) {
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
     }
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
+    await Promise.all([
+      recalculateAndSaveTrustScore(outcome.needUserId),
+      recalculateAndSaveTrustScore(outcome.haveUserId),
+    ]).catch(() => {});
     return res.json({ transaction: outcome.transaction });
   } catch (err) {
     console.error('[ONPay Tx] cancelTransaction error:', err);
@@ -441,6 +463,8 @@ export async function raiseDispute(req, res) {
 
       return {
         status: 200,
+        needUserId: tx.need_cash_user_id,
+        haveUserId: tx.have_cash_user_id,
         transaction: await hydrateTransactionRecord(client, updated.rows[0], req.user.id),
       };
     });
@@ -448,9 +472,79 @@ export async function raiseDispute(req, res) {
     if (outcome.error) {
       return res.status(outcome.status).json({ error: outcome.error });
     }
+    void evaluateAndRecordUserMisuse(req.user.id).catch(() => {});
+    await Promise.all([
+      recalculateAndSaveTrustScore(outcome.needUserId),
+      recalculateAndSaveTrustScore(outcome.haveUserId),
+    ]).catch(() => {});
     return res.json({ transaction: outcome.transaction });
   } catch (err) {
     console.error('[ONPay Tx] raiseDispute error:', err);
     return res.status(500).json({ error: 'Failed to raise dispute.' });
+  }
+}
+
+export async function getTransactionContact(req, res) {
+  try {
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
+
+    const txRes = await query(`SELECT * FROM transactions WHERE id = $1 LIMIT 1`, [txId]);
+    const tx = txRes.rows[0];
+    if (!tx) {
+      return res.status(404).json({ error: 'Transaction not found.' });
+    }
+
+    const isParticipant =
+      tx.need_cash_user_id === req.user.id || tx.have_cash_user_id === req.user.id;
+    if (!isParticipant) {
+      return res.status(403).json({
+        error: 'Forbidden: you are not a participant in this exchange.',
+      });
+    }
+
+    if (!canRevealCounterpartyContact(tx.status)) {
+      return res.status(403).json({
+        error: `Contact details are only accessible during an accepted active exchange (current status: ${tx.status}).`,
+      });
+    }
+
+    const otherUserId =
+      tx.need_cash_user_id === req.user.id ? tx.have_cash_user_id : tx.need_cash_user_id;
+    const otherRes = await query(
+      `SELECT id, full_name, phone_number, upi_id FROM users WHERE id = $1 LIMIT 1`,
+      [otherUserId]
+    );
+    const other = otherRes.rows[0];
+    if (!other) {
+      return res.status(404).json({ error: 'Counterparty not found.' });
+    }
+
+    const upiId = other.upi_id?.trim() || null;
+    const upiUri = upiId
+      ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
+          other.full_name || 'ONPay Student'
+        )}&am=${encodeURIComponent(String(tx.amount))}&cu=INR&tn=${encodeURIComponent(
+          'ONPay Campus Exchange'
+        )}`
+      : null;
+
+    return res.json({
+      transactionId: tx.id,
+      status: tx.status,
+      counterparty: {
+        id: other.id,
+        fullName: other.full_name,
+        phoneNumber: other.phone_number || null,
+        upiId: tx.have_cash_user_id === other.id ? upiId : null,
+        upiUri: tx.have_cash_user_id === other.id ? upiUri : null,
+      },
+    });
+  } catch (err) {
+    console.error('[ONPay Tx] getTransactionContact error:', err.message);
+    return res.status(500).json({ error: 'Failed to retrieve counterparty contact details.' });
   }
 }

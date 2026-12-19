@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Clock, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import type { AppRoute } from '../components/Navbar';
 import { ActionButtons } from '../home/components/ActionButtons';
 import { BottomNav, type NavTab } from '../home/components/BottomNav';
+import { ChatView } from '../home/components/ChatView';
 import { CurrentlyAvailable } from '../home/components/CurrentlyAvailable';
 import { Header } from '../home/components/Header';
 import { LiveLocationMap } from '../home/components/LiveLocationMap';
 import { MapStatsBar } from '../home/components/MapStatsBar';
+import { OnboardingModal } from '../home/components/OnboardingModal';
 import { OpportunityDetailsModal } from '../home/components/OpportunityDetailsModal';
 import { ProfileView } from '../home/components/ProfileView';
 import { TabPlaceholder } from '../home/components/TabPlaceholder';
 import { TransactionsView } from '../home/components/TransactionsView';
 import { WelcomeBanner } from '../home/components/WelcomeBanner';
+import { useAuth } from '../home/contexts/AuthContext';
 import { useGeolocation } from '../home/hooks/useGeolocation';
 import {
   cancelTransactionRequest,
@@ -39,6 +43,20 @@ import { formatInr } from '../home/utils/geo';
 import { ONPAY_EASE } from '../home/utils/motion';
 
 export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNavigate }) => {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const onboardingKey = user ? `onpay_onboarding_done_${user.id}` : 'onpay_onboarding_done';
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(onboardingKey) !== 'true';
+  });
+
+  const handleCompleteOnboarding = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(onboardingKey, 'true');
+    }
+    setShowOnboarding(false);
+  }, [onboardingKey]);
   const {
     location,
     accuracyMeters,
@@ -67,6 +85,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [modalOpportunity, setModalOpportunity] = useState<ExchangeOpportunity | null>(null);
   const [profileContextExchangeId, setProfileContextExchangeId] = useState<string | null>(null);
+  const [chatContextExchangeId, setChatContextExchangeId] = useState<string | null>(null);
 
   const loadNearbyData = useCallback(async () => {
     if (!location) return;
@@ -294,12 +313,18 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                         <Clock className="w-4 h-4 text-[#2563EB] shrink-0" />
                         <div>
                           <span className="font-bold text-[#172B4D] dark:text-white">
-                            Active {pendingRequest.transaction_type === 'NEED_CASH' ? 'Need Cash' : 'Have Cash'} ({formatInr(pendingRequest.amount)})
+                            {t('actions.activePending', {
+                              type:
+                                pendingRequest.transaction_type === 'NEED_CASH'
+                                  ? t('actions.needCash')
+                                  : t('actions.haveCash'),
+                              amount: formatInr(pendingRequest.amount),
+                            })}
                           </span>
                           <span className="block text-[11px] text-[#718096] dark:text-slate-400">
                             {suggestions.length > 0
-                              ? `${suggestions.length} match ${suggestions.length === 1 ? 'suggestion' : 'suggestions'} ready`
-                              : 'Waiting for radar match'}
+                              ? t('actions.matchesReady', { count: suggestions.length })
+                              : t('actions.waitingRadar')}
                           </span>
                         </div>
                       </div>
@@ -310,7 +335,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                             onClick={() => setActiveTab('transactions')}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#173B72] cursor-pointer"
                           >
-                            View Matches
+                            {t('actions.viewMatches')}
                             <ArrowRight className="w-3.5 h-3.5" />
                           </button>
                         )}
@@ -321,7 +346,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-500/30 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
                         >
                           {cancellingPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </div>
                     </div>
@@ -333,10 +358,10 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                         <ShieldCheck className="w-4 h-4 text-[#16A36A] shrink-0" />
                         <div>
                           <span className="font-bold text-[#172B4D] dark:text-white">
-                            {activeTransaction.status.replaceAll('_', ' ')} with {activeTransaction.otherParticipant.fullName} &bull; {formatInr(activeTransaction.amountInr)}
+                            {activeTransaction.status.replaceAll('_', ' ')} &bull; {activeTransaction.otherParticipant.fullName} &bull; {formatInr(activeTransaction.amountInr)}
                           </span>
                           <span className="block text-[11px] text-[#475569] dark:text-slate-300">
-                            Open Transactions to progress &amp; confirm handover.
+                            {t('actions.openExchangeHint')}
                           </span>
                         </div>
                       </div>
@@ -345,7 +370,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                         onClick={() => setActiveTab('transactions')}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#16A36A] text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
                       >
-                        Open Exchange
+                        {t('actions.openExchange')}
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -397,11 +422,26 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
               <ProfileView
                 highlightUpiField={Boolean(profileContextExchangeId)}
                 returnExchangeId={profileContextExchangeId}
+                onReplayTutorial={() => setShowOnboarding(true)}
                 onReturnToExchange={() => {
                   setProfileContextExchangeId(null);
                   setActiveTab('transactions');
                   refreshAll();
                 }}
+                onBackHome={() => setActiveTab('home')}
+              />
+            </motion.div>
+          ) : activeTab === 'chats' ? (
+            <motion.div
+              key="tab-chats"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: ONPAY_EASE }}
+            >
+              <ChatView
+                initialExchangeId={chatContextExchangeId}
+                onClearInitialExchange={() => setChatContextExchangeId(null)}
                 onBackHome={() => setActiveTab('home')}
               />
             </motion.div>
@@ -432,6 +472,8 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
       />
 
       <BottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
+
+      <OnboardingModal open={showOnboarding} onComplete={handleCompleteOnboarding} />
     </div>
   );
 };

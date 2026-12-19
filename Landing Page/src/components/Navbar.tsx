@@ -1,9 +1,17 @@
 import { Moon, Sun } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../home/contexts/ThemeContext';
 import { BrandLogo } from './BrandLogo';
+import { LanguageSelector } from './LanguageSelector';
 import { MagneticButton } from './MagneticButton';
 
-export type AppRoute = '/' | '/how-it-works' | '/login' | '/home';
+export type AppRoute =
+  | '/'
+  | '/how-it-works'
+  | '/login'
+  | '/home'
+  | '/admin/login'
+  | '/admin/dashboard';
 
 export function Navbar({
   onNavigate,
@@ -11,10 +19,11 @@ export function Navbar({
   onNavigate: (r: AppRoute) => void;
 }) {
   const { theme, setTheme } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <header className="glass-nav fixed top-0 right-0 left-0 z-40 flex h-16 items-center">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-8">
         <button
           type="button"
           onClick={() => onNavigate('/')}
@@ -24,7 +33,8 @@ export function Navbar({
           <BrandLogo size={32} drawIn />
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <LanguageSelector compact />
           {/* Segmented Light/Dark Pill Toggle matching Home Page */}
           <div
             role="group"
@@ -59,9 +69,9 @@ export function Navbar({
 
           <MagneticButton
             onClick={() => onNavigate('/login')}
-            className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-5 text-xs font-semibold tracking-[-0.01em] text-white shadow-[0_1px_2px_rgba(0,0,0,0.4),0_0_20px_rgba(37,99,235,0.35)] transition-all duration-200 hover:-translate-y-px hover:from-[#60A5FA] hover:to-[#2563EB] hover:shadow-[0_4px_16px_rgba(37,99,235,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] sm:text-sm"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-4 sm:px-5 text-xs font-semibold tracking-[-0.01em] text-white shadow-[0_1px_2px_rgba(0,0,0,0.4),0_0_20px_rgba(37,99,235,0.35)] transition-all duration-200 hover:-translate-y-px hover:from-[#60A5FA] hover:to-[#2563EB] hover:shadow-[0_4px_16px_rgba(37,99,235,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] sm:text-sm whitespace-nowrap"
           >
-            Get started
+            {t('common.getStarted')}
           </MagneticButton>
         </div>
       </div>

@@ -306,7 +306,7 @@ describe('ONPay Backend End-to-End Integration', () => {
     const u1 = await loginViaOtp(needEmail);
     const u2 = await loginViaOtp(haveEmail);
     const mod = await loginViaOtp(modEmail);
-    await query(`UPDATE users SET is_moderator = TRUE WHERE id = $1`, [mod.user.id]);
+    await query(`UPDATE users SET is_moderator = TRUE, role = 'ADMIN' WHERE id = $1`, [mod.user.id]);
 
     const now = Date.now();
     const r1 = await apiFetch(

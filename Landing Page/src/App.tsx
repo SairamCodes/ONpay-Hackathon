@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
+import { AccessDeniedView } from './components/AccessDeniedView';
 import { CursorGlow } from './components/CursorGlow';
 import { HeroSection } from './components/HeroSection';
 import { Navbar, type AppRoute } from './components/Navbar';
 import { AuthProvider, useAuth } from './home/contexts/AuthContext';
 import { ThemeProvider } from './home/contexts/ThemeContext';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
 import { HomePage } from './pages/HomePage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { LoginPage } from './pages/LoginPage';
@@ -14,6 +17,8 @@ function normalizeRoute(pathname: string): AppRoute {
   if (pathname === '/how-it-works') return '/how-it-works';
   if (pathname === '/login') return '/login';
   if (pathname === '/home') return '/home';
+  if (pathname === '/admin' || pathname === '/admin/login') return '/admin/login';
+  if (pathname === '/admin/dashboard') return '/admin/dashboard';
   return '/';
 }
 
@@ -32,10 +37,11 @@ function AppRouter() {
   }, []);
 
   const navigate = useCallback((next: AppRoute) => {
-    if (window.location.pathname !== next) {
-      window.history.pushState({}, '', next);
+    const normalized = normalizeRoute(next);
+    if (window.location.pathname !== normalized) {
+      window.history.pushState({}, '', normalized);
     }
-    setRoute(next);
+    setRoute(normalized);
   }, []);
 
   // Route protection & authenticated redirect
@@ -44,11 +50,13 @@ function AppRouter() {
     if (route === '/home' && !user) {
       navigate('/login');
     } else if (route === '/login' && user) {
-      navigate('/home');
+      navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/home');
+    } else if (route === '/admin/dashboard' && !user) {
+      navigate('/admin/login');
+    } else if (route === '/admin/login' && user?.role === 'ADMIN') {
+      navigate('/admin/dashboard');
     }
   }, [loading, route, user, navigate]);
-
-  const isAuthCheckPending = loading && (route === '/home' || route === '/login');
 
   if (route === '/home') {
     if (loading || !user) {
@@ -60,6 +68,23 @@ function AppRouter() {
     }
     return <HomePage onNavigate={navigate} />;
   }
+
+  if (route === '/admin/dashboard') {
+    if (loading || !user) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white">
+          <Loader2 className="h-7 w-7 animate-spin text-[#2563EB] dark:text-[#60A5FA]" />
+        </div>
+      );
+    }
+    if (user.role !== 'ADMIN') {
+      return <AccessDeniedView requiredRole="ADMIN" onNavigate={navigate} />;
+    }
+    return <AdminDashboardPage onNavigate={navigate} />;
+  }
+
+  const isAuthCheckPending =
+    loading && (route === '/login' || route === '/admin/login');
 
   return (
     <div className="min-h-screen w-full bg-[#F4F8FF] dark:bg-[#000000] text-[#172B4D] dark:text-white transition-colors duration-300">
@@ -83,6 +108,7 @@ function AppRouter() {
               {route === '/' && <HeroSection onNavigate={navigate} />}
               {route === '/how-it-works' && <HowItWorksPage onNavigate={navigate} />}
               {route === '/login' && <LoginPage onNavigate={navigate} />}
+              {route === '/admin/login' && <AdminLoginPage onNavigate={navigate} />}
             </motion.div>
           </AnimatePresence>
         )}

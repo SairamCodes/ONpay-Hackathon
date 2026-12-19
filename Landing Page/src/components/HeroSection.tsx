@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { MagneticButton } from './MagneticButton';
 import type { AppRoute } from './Navbar';
 
@@ -25,6 +26,9 @@ export function HeroSection({
   onNavigate: (r: AppRoute) => void;
 }) {
   const reduced = useReducedMotion();
+  const { t, i18n } = useTranslation();
+  const headlineWords =
+    i18n.language === 'en' ? HEADLINE_WORDS : t('landing.headline').split(' ');
 
   return (
     <section className="hero-grid-bg relative flex min-h-screen w-full flex-col justify-center overflow-hidden bg-gradient-to-b from-[#F4F8FF] via-[#EAF2FF] to-[#FFFFFF] text-[#172B4D] dark:from-[#02040A] dark:via-[#071336] dark:to-[#03091B] dark:text-white pt-24 pb-6 md:h-screen md:flex-row md:items-center md:pt-16 md:pb-0 transition-colors duration-300">
@@ -56,7 +60,7 @@ export function HeroSection({
         <div className="md:w-[46%] lg:w-[45%]">
           {/* Word-by-word Headline */}
           <h1 className="font-display max-w-[540px] text-[36px] leading-[1.06] font-extrabold tracking-[-0.035em] sm:text-5xl lg:text-[64px]">
-            {HEADLINE_WORDS.map((word, idx) => {
+            {headlineWords.map((word, idx) => {
               const isGlow = word === 'Swapped';
               return (
                 <motion.span
@@ -89,7 +93,7 @@ export function HeroSection({
             transition={{ duration: 0.35, delay: 0.65 }}
             className="mt-5 max-w-[440px] text-[15px] leading-[1.6] font-normal text-[#475569] dark:text-slate-300/90 sm:text-lg"
           >
-            Need ₹500 cash? Someone in your hostel has it and wants UPI right now.
+            {t('landing.subheadline')}
           </motion.p>
 
           <motion.div
@@ -102,7 +106,7 @@ export function HeroSection({
               onClick={() => onNavigate('/how-it-works')}
               className="group inline-flex min-h-[50px] items-center gap-2.5 rounded-full border border-white/15 bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-7 text-sm font-semibold tracking-[-0.01em] text-white shadow-[0_1px_2px_rgba(0,0,0,0.45),0_0_28px_rgba(37,99,235,0.42)] transition-all duration-200 hover:-translate-y-px hover:from-[#60A5FA] hover:to-[#2563EB] hover:shadow-[0_6px_28px_rgba(37,99,235,0.58)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]"
             >
-              <span>How it works</span>
+              <span>{t('common.howItWorks')}</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </MagneticButton>
           </motion.div>

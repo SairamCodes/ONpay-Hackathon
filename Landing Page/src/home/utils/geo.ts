@@ -85,3 +85,195 @@ export async function reverseGeocodeLocation(
     return null;
   }
 }
+
+export interface CampusLocationOption {
+  id: string;
+  label: string;
+  coords: Coordinates;
+}
+
+export const CAMPUS_LOCATIONS: CampusLocationOption[] = [
+  { id: 'main_campus', label: 'Main University Campus', coords: { lat: 28.545, lng: 77.1926 } },
+  { id: 'library_gate', label: 'Central Library Gate', coords: { lat: 28.5456, lng: 77.1918 } },
+  { id: 'main_canteen', label: 'Main Canteen', coords: { lat: 28.5443, lng: 77.1932 } },
+  { id: 'hostel_block', label: 'Hostel Block A', coords: { lat: 28.5464, lng: 77.1941 } },
+  { id: 'academic_block', label: 'Academic Block C', coords: { lat: 28.5439, lng: 77.1912 } },
+];
+
+const LAST_KNOWN_KEY = 'onpay_last_known_location';
+const LAST_KNOWN_MAX_AGE_MS = 15 * 60 * 1000;
+
+export interface StoredLocationFix {
+  lat: number;
+  lng: number;
+  accuracyMeters: number;
+  capturedAtIso: string;
+  addressLabel?: string;
+}
+
+export function saveLastKnownLocation(fix: StoredLocationFix): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const quantized = fuzzCoordinateForPrivacy({ lat: fix.lat, lng: fix.lng });
+    window.sessionStorage.setItem(
+      LAST_KNOWN_KEY,
+      JSON.stringify({
+        ...fix,
+        lat: quantized.lat,
+        lng: quantized.lng,
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getLastKnownLocation(): StoredLocationFix | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(LAST_KNOWN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredLocationFix;
+    if (
+      !Number.isFinite(parsed.lat) ||
+      !Number.isFinite(parsed.lng) ||
+      !parsed.capturedAtIso
+    ) {
+      return null;
+    }
+    const ageMs = Date.now() - new Date(parsed.capturedAtIso).getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > LAST_KNOWN_MAX_AGE_MS) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export type ReliableLocationResult =
+  | {
+      ok: true;
+      lat: number;
+      lng: number;
+      accuracyMeters: number;
+      source: 'gps_high' | 'gps_balanced' | 'last_known';
+      capturedAtIso: string;
+    }
+  | {
+      ok: false;
+      reason: 'denied' | 'timeout' | 'unavailable' | 'unsupported';
+    };
+
+let inFlightLocationPromise: Promise<ReliableLocationResult> | null = null;
+
+function getPositionOnce(options: PositionOptions): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+}
+
+/**
+ * Acquires device GPS reliably:
+ * 1. Prevents concurrent duplicate geolocation calls.
+ * 2. Checks Permissions API when available to fail fast if denied.
+ * 3. Tries high accuracy first (8s), falls back to balanced accuracy (10s) on timeout/unavailable.
+ * 4. Falls back to recent (<15m) last-known location clearly flagged as `last_known`.
+ */
+export async function acquireReliablePosition(options?: {
+  allowLastKnownFallback?: boolean;
+}): Promise<ReliableLocationResult> {
+  if (inFlightLocationPromise) {
+    return inFlightLocationPromise;
+  }
+
+  const allowLastKnown = options?.allowLastKnownFallback !== false;
+
+  inFlightLocationPromise = (async (): Promise<ReliableLocationResult> => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      return { ok: false, reason: 'unsupported' };
+    }
+
+    try {
+      if ('permissions' in navigator && typeof navigator.permissions?.query === 'function') {
+        const perm = await navigator.permissions.query({ name: 'geolocation' });
+        if (perm.state === 'denied') {
+          return { ok: false, reason: 'denied' };
+        }
+      }
+    } catch {
+      // Permissions API not supported for geolocation in some browsers; continue normally
+    }
+
+    const tryRecord = (pos: GeolocationPosition, source: 'gps_high' | 'gps_balanced'): ReliableLocationResult => {
+      const capturedAtIso = new Date().toISOString();
+      const accuracyMeters = Math.round(pos.coords.accuracy);
+      saveLastKnownLocation({
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracyMeters,
+        capturedAtIso,
+      });
+      return {
+        ok: true,
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracyMeters,
+        source,
+        capturedAtIso,
+      };
+    };
+
+    try {
+      const pos = await getPositionOnce({
+        enableHighAccuracy: true,
+        timeout: 8000,
+        maximumAge: 15000,
+      });
+      return tryRecord(pos, 'gps_high');
+    } catch (err) {
+      const code = (err as GeolocationPositionError | undefined)?.code;
+      if (code === 1) {
+        return { ok: false, reason: 'denied' };
+      }
+
+      // Controlled single retry with lower accuracy for timeout / transient unavailability
+      try {
+        const pos = await getPositionOnce({
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 60000,
+        });
+        return tryRecord(pos, 'gps_balanced');
+      } catch (retryErr) {
+        const retryCode = (retryErr as GeolocationPositionError | undefined)?.code;
+        if (retryCode === 1) {
+          return { ok: false, reason: 'denied' };
+        }
+
+        if (allowLastKnown) {
+          const lastKnown = getLastKnownLocation();
+          if (lastKnown) {
+            return {
+              ok: true,
+              lat: lastKnown.lat,
+              lng: lastKnown.lng,
+              accuracyMeters: lastKnown.accuracyMeters,
+              source: 'last_known',
+              capturedAtIso: lastKnown.capturedAtIso,
+            };
+          }
+        }
+
+        if (retryCode === 3) {
+          return { ok: false, reason: 'timeout' };
+        }
+        return { ok: false, reason: 'unavailable' };
+      }
+    }
+  })().finally(() => {
+    inFlightLocationPromise = null;
+  });
+
+  return inFlightLocationPromise;
+}

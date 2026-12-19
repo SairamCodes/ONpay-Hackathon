@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import { config } from '../config/env.js';
 import { generateSixDigitOtp, hashOtp } from '../utils/crypto.js';
+import {
+  canRevealCounterpartyContact,
+  maskPhoneNumber,
+  maskUpiId,
+} from '../utils/privacy.js';
 
 function mapConfirmation(row) {
   if (!row) {
@@ -41,7 +46,8 @@ export async function hydrateTransactionRecord(db, txRow, currentUserId) {
   const otherUserId = isNeedCash ? txRow.have_cash_user_id : txRow.need_cash_user_id;
 
   const usersRes = await db.query(
-    `SELECT id, first_name, full_name, avatar_preference, campus, upi_id
+    `SELECT id, first_name, full_name, avatar_preference, campus, upi_id, phone_number,
+            trust_score, trust_provisional, average_rating, rating_count, completed_exchanges_count
      FROM users
      WHERE id = ANY($1::text[])`,
     [[txRow.need_cash_user_id, txRow.have_cash_user_id]]
@@ -60,6 +66,12 @@ export async function hydrateTransactionRecord(db, txRow, currentUserId) {
     `SELECT * FROM disputes WHERE transaction_id = $1 LIMIT 1`,
     [txRow.id]
   );
+  const ratingsRes = await db.query(
+    `SELECT id, reviewer_id, reviewee_id, rating, comment, created_at
+     FROM exchange_ratings
+     WHERE exchange_id = $1`,
+    [txRow.id]
+  );
 
   const usersById = new Map(usersRes.rows.map((u) => [u.id, u]));
   const otherUser = usersById.get(otherUserId);
@@ -75,13 +87,15 @@ export async function hydrateTransactionRecord(db, txRow, currentUserId) {
 
   const haveCashUpiId = haveCashUser?.upi_id?.trim() || null;
   const cashProviderHasUpi = Boolean(haveCashUpiId);
-  const upiUri = haveCashUpiId
-    ? `upi://pay?pa=${encodeURIComponent(haveCashUpiId)}&pn=${encodeURIComponent(
-        haveCashUser?.full_name || 'ONPay Student'
-      )}&am=${encodeURIComponent(String(txRow.amount))}&cu=INR&tn=${encodeURIComponent(
-        'ONPay Campus Exchange'
-      )}`
-    : null;
+  const revealContact = canRevealCounterpartyContact(txRow.status);
+  const upiUri =
+    revealContact && haveCashUpiId
+      ? `upi://pay?pa=${encodeURIComponent(haveCashUpiId)}&pn=${encodeURIComponent(
+          haveCashUser?.full_name || 'ONPay Student'
+        )}&am=${encodeURIComponent(String(txRow.amount))}&cu=INR&tn=${encodeURIComponent(
+          'ONPay Campus Exchange'
+        )}`
+      : null;
 
   const disputeRow = disputeRes.rows[0] || null;
 
@@ -94,16 +108,48 @@ export async function hydrateTransactionRecord(db, txRow, currentUserId) {
     distanceMeters: Number(txRow.distance_meters),
     status: txRow.status,
     termsVersion: txRow.terms_version || 'v1',
+    contactVisible: revealContact,
     otherParticipant: {
       id: otherUser?.id ?? otherUserId,
       firstName: otherUser?.first_name ?? 'Student',
       fullName: otherUser?.full_name ?? 'Student',
       avatarPreference: otherUser?.avatar_preference === 'female' ? 'female' : 'male',
       campus: otherUser?.campus ?? 'Main University Campus',
+      phoneNumber: revealContact ? otherUser?.phone_number || null : null,
+      maskedPhone: maskPhoneNumber(otherUser?.phone_number),
+      maskedUpiId: maskUpiId(otherUser?.upi_id),
+      trustScore: Number(otherUser?.trust_score ?? 75),
+      trustProvisional: otherUser?.trust_provisional !== false,
+      averageRating:
+        otherUser?.average_rating !== null && otherUser?.average_rating !== undefined
+          ? Number(otherUser.average_rating)
+          : null,
+      ratingCount: Number(otherUser?.rating_count ?? 0),
+      completedExchanges: Number(otherUser?.completed_exchanges_count ?? 0),
     },
+    myRating: ratingsRes.rows.find((r) => r.reviewer_id === currentUserId)
+      ? {
+          id: ratingsRes.rows.find((r) => r.reviewer_id === currentUserId).id,
+          rating: Number(ratingsRes.rows.find((r) => r.reviewer_id === currentUserId).rating),
+          comment: ratingsRes.rows.find((r) => r.reviewer_id === currentUserId).comment || null,
+          createdAt: new Date(
+            ratingsRes.rows.find((r) => r.reviewer_id === currentUserId).created_at
+          ).toISOString(),
+        }
+      : null,
+    otherRating: ratingsRes.rows.find((r) => r.reviewer_id !== currentUserId)
+      ? {
+          id: ratingsRes.rows.find((r) => r.reviewer_id !== currentUserId).id,
+          rating: Number(ratingsRes.rows.find((r) => r.reviewer_id !== currentUserId).rating),
+          comment: ratingsRes.rows.find((r) => r.reviewer_id !== currentUserId).comment || null,
+          createdAt: new Date(
+            ratingsRes.rows.find((r) => r.reviewer_id !== currentUserId).created_at
+          ).toISOString(),
+        }
+      : null,
     cashProviderHasUpi,
     testUpiUri: upiUri,
-    testUpiId: haveCashUpiId,
+    testUpiId: revealContact ? haveCashUpiId : null,
     myOtpStatus: {
       generated: Boolean(myOtpRow),
       used: Boolean(myOtpRow?.used),

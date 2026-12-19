@@ -1,5 +1,6 @@
 import React from 'react';
 import { Banknote, MapPin, Users, Wallet } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface MapStatsBarProps {
   totalNearby: number;
@@ -16,6 +17,8 @@ export const MapStatsBar: React.FC<MapStatsBarProps> = ({
   radiusKm,
   isRefreshing,
 }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] shadow-[0_4px_18px_-6px_rgba(23,43,77,0.06)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors duration-300">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 flex-1 min-w-0">
@@ -29,7 +32,7 @@ export const MapStatsBar: React.FC<MapStatsBarProps> = ({
               {totalNearby}
             </div>
             <div className="text-[11px] text-[#718096] dark:text-slate-400 mt-0.5 whitespace-nowrap">
-              People Nearby
+              {t('stats.peopleNearby')}
             </div>
           </div>
         </div>
@@ -44,7 +47,7 @@ export const MapStatsBar: React.FC<MapStatsBarProps> = ({
               {haveCashCount}
             </div>
             <div className="text-[11px] text-[#718096] dark:text-slate-400 mt-0.5 whitespace-nowrap">
-              Have Cash
+              {t('stats.haveCash')}
             </div>
           </div>
         </div>
@@ -59,7 +62,7 @@ export const MapStatsBar: React.FC<MapStatsBarProps> = ({
               {needCashCount}
             </div>
             <div className="text-[11px] text-[#718096] dark:text-slate-400 mt-0.5 whitespace-nowrap">
-              Need Cash
+              {t('stats.needCash')}
             </div>
           </div>
         </div>
@@ -71,10 +74,10 @@ export const MapStatsBar: React.FC<MapStatsBarProps> = ({
           </div>
           <div>
             <div className="text-sm font-bold text-[#172B4D] dark:text-white leading-none">
-              {radiusKm} km
+              {radiusKm} {t('map.km')}
             </div>
             <div className="text-[11px] text-[#718096] dark:text-slate-400 mt-0.5 whitespace-nowrap">
-              Search Radius
+              {t('stats.searchRadius')}
             </div>
           </div>
         </div>
@@ -87,7 +90,7 @@ export const MapStatsBar: React.FC<MapStatsBarProps> = ({
             isRefreshing ? 'animate-ping' : 'animate-pulse'
           }`}
         />
-        <span>Auto Refresh &middot; 20s</span>
+        <span>{t('stats.autoRefresh')}</span>
       </div>
     </div>
   );

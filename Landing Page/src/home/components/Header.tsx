@@ -2,16 +2,16 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
-  ChevronDown,
   Home,
   LogOut,
-  MapPin,
   MessageCircle,
   Moon,
   ReceiptText,
   Sun,
   User,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { LanguageSelector } from '../../components/LanguageSelector';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import type { NotificationItem } from '../types/onpay';
@@ -34,8 +34,6 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.FC<{ className?: strin
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
-const CAMPUSES = ['Main University Campus', 'North Engineering Block', 'South Campus Hub'];
-
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onChangeTab,
@@ -44,69 +42,24 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { t } = useTranslation();
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showCampusMenu, setShowCampusMenu] = useState(false);
-  const [selectedCampus, setSelectedCampus] = useState<string>(
-    user?.campus ?? 'Main University Campus'
-  );
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
     <header className="w-full bg-white dark:bg-[#12203B] border-b border-[#E5EDF8] dark:border-[#1E355E] sticky top-0 z-30 transition-colors duration-300">
       <div className="max-w-[1648px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-        {/* Left: Official ONPay Logo + Campus Selector */}
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+        {/* Left: Official ONPay Logo */}
+        <div className="flex items-center min-w-0 shrink-0">
           <motion.div variants={logoEntrance} initial="hidden" animate="visible">
             <OnPayLogo size="md" />
           </motion.div>
-
-          <div className="relative hidden sm:block">
-            <button
-              type="button"
-              onClick={() => setShowCampusMenu((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F4F8FF] dark:bg-[#182B4D] border border-[#E5EDF8] dark:border-[#1E355E] text-xs font-medium text-[#172B4D] dark:text-slate-200 hover:bg-[#EAF2FF] transition-colors cursor-pointer"
-            >
-              <MapPin className="w-3.5 h-3.5 text-[#718096] dark:text-[#60A5FA] shrink-0" />
-              <span className="truncate max-w-[160px] lg:max-w-[200px]">{selectedCampus}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#718096] shrink-0" />
-            </button>
-
-            <AnimatePresence>
-              {showCampusMenu && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                  transition={{ duration: 0.16, ease: ONPAY_EASE }}
-                  className="absolute left-0 mt-2 w-56 rounded-2xl bg-white dark:bg-[#12203B] shadow-xl border border-[#E5EDF8] dark:border-[#1E355E] p-1.5 z-50"
-                >
-                  {CAMPUSES.map((campus) => (
-                    <button
-                      key={campus}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCampus(campus);
-                        setShowCampusMenu(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-                        selectedCampus === campus
-                          ? 'bg-[#EAF2FF] dark:bg-[#182B4D] text-[#2563EB] dark:text-[#60A5FA] font-semibold'
-                          : 'text-[#172B4D] dark:text-slate-200 hover:bg-[#F4F8FF] dark:hover:bg-[#182B4D]/60'
-                      }`}
-                    >
-                      {campus}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
         </div>
 
         {/* Center: Desktop 4-Item Horizontal Navigation */}
         <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1.5">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          {NAV_ITEMS.map(({ id, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
               <button
@@ -128,14 +81,15 @@ export const Header: React.FC<HeaderProps> = ({
                   />
                 )}
                 <Icon className="w-4 h-4 relative z-10" />
-                <span className="relative z-10">{label}</span>
+                <span className="relative z-10">{t(`nav.${id}`)}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Right: Notifications, Segmented Theme Toggle, User Avatar */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Right: Language Selector, Notifications, Segmented Theme Toggle, User Avatar */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <LanguageSelector compact />
           <div className="relative">
             <motion.button
               whileHover={{ scale: 1.04 }}

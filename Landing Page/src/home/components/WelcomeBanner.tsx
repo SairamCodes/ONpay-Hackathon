@@ -1,14 +1,16 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { welcomeHeading, welcomeSubtitle } from '../utils/motion';
 
 export const WelcomeBanner: React.FC = () => {
   const { user, loading } = useAuth();
+  const { t } = useTranslation();
 
   return (
     <section
-      aria-label="Welcome"
+      aria-label={t('welcome.greeting')}
       className="relative flex items-center justify-between gap-4 py-1 overflow-hidden"
     >
       {/* Left: Blue vertical bar + Bold Navy/Royal-Blue Greeting */}
@@ -24,9 +26,9 @@ export const WelcomeBanner: React.FC = () => {
               animate="visible"
               className="text-xl sm:text-2xl font-bold tracking-tight text-[#172B4D] dark:text-white leading-tight"
             >
-              Hey,{' '}
+              {t('welcome.greeting')}{' '}
               <span className="text-[#2563EB] dark:text-[#60A5FA]">
-                {user?.firstName ?? 'Student'}!
+                {user?.firstName ?? t('welcome.studentFallback')}!
               </span>{' '}
               <span aria-hidden="true">👋</span>
             </motion.h1>
@@ -37,7 +39,7 @@ export const WelcomeBanner: React.FC = () => {
             animate="visible"
             className="text-xs sm:text-sm text-[#718096] dark:text-slate-300 mt-0.5"
           >
-            Your campus cash exchange, made easier.
+            {t('welcome.subtitle')}
           </motion.p>
         </div>
       </div>

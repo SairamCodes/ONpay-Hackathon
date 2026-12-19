@@ -1,0 +1,261 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-black: #000000;
+  --bg-navy: #0A1A44;
+  --royal-blue: #2563EB;
+  --electric-glow: #60A5FA;
+  --pale-blue: #DBEAFE;
+  --pure-white: #FFFFFF;
+  --onpay-primary: #2563eb;
+  --onpay-secondary: #173b72;
+  --onpay-sky: #60a5fa;
+  --onpay-light-blue: #dcebff;
+  --onpay-bg: #f4f8ff;
+  --onpay-card: #ffffff;
+  --onpay-surface: #eff5ff;
+  --onpay-text: #172b4d;
+  --onpay-text-muted: #718096;
+  --onpay-success: #16a36a;
+  --onpay-border: #e5edf8;
+}
+
+.dark {
+  --onpay-primary: #3b82f6;
+  --onpay-secondary: #1e3a8a;
+  --onpay-sky: #60a5fa;
+  --onpay-light-blue: #1e355e;
+  --onpay-bg: #0b1426;
+  --onpay-card: #12203b;
+  --onpay-surface: #182b4d;
+  --onpay-text: #f8fafc;
+  --onpay-text-muted: #94a3b8;
+  --onpay-success: #22c55e;
+  --onpay-border: #1e355e;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #f4f8ff;
+    color: #172b4d;
+    transition: background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  .dark html,
+  html.dark,
+  html.dark body {
+    background-color: #000000;
+    color: #FFFFFF;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Sora', sans-serif;
+    letter-spacing: -0.035em;
+  }
+
+  button,
+  [role="button"],
+  a {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark tech grid */
+.hero-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(96, 165, 250, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Glass effect allowed ONLY on navbar, phone frame, and floating chips */
+.glass-nav {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(37, 99, 235, 0.12);
+  box-shadow: 0 1px 0 rgba(23, 43, 77, 0.04);
+}
+
+.dark .glass-nav {
+  background: rgba(3, 8, 24, 0.72);
+  border-bottom: 1px solid rgba(96, 165, 250, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.glass-chip {
+  background: rgba(10, 26, 68, 0.76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.glass-phone {
+  background: rgba(10, 26, 68, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  box-shadow: 0 0 60px rgba(37, 99, 235, 0.25);
+}
+
+/* Neon-blue glow pulse */
+@keyframes neon-pulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(96, 165, 250, 0.45), 0 0 38px rgba(37, 99, 235, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(96, 165, 250, 0.8), 0 0 54px rgba(37, 99, 235, 0.6);
+  }
+}
+
+.glow-btn:hover {
+  animation: neon-pulse 1.5s ease-in-out infinite;
+}
+
+/* Skeleton shimmer */
+@keyframes dark-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-dark {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(219, 234, 254, 0.14);
+}
+
+.skeleton-dark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(96, 165, 250, 0.22), transparent);
+  animation: dark-shimmer 1.3s infinite;
+}
+
+/* Blue range slider */
+input[type='range'].onpay-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type='range'].onpay-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #60A5FA;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.7);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Home Page GPS & MapLibre styles */
+@keyframes onpay-gps-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.onpay-gps-ring {
+  animation: onpay-gps-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes onpay-marker-in {
+  0% {
+    transform: scale(0.65) translateY(6px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.onpay-marker-enter {
+  animation: onpay-marker-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.maplibregl-map {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #eef4fb !important;
+}
+
+.maplibregl-popup-content {
+  border-radius: 16px !important;
+  padding: 0 !important;
+  box-shadow: 0 14px 32px -8px rgba(23, 43, 77, 0.18), 0 4px 12px -4px rgba(37, 99, 235, 0.1) !important;
+  border: 1px solid #e5edf8;
+  overflow: hidden;
+}
+
+.maplibregl-popup-close-button {
+  right: 8px;
+  top: 6px;
+  color: #718096;
+  font-size: 16px;
+  padding: 2px 6px;
+}
+
+.maplibregl-popup-close-button:hover {
+  background: #eff5ff;
+  color: #172b4d;
+  border-radius: 8px;
+}
+
+.onpay-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.onpay-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.onpay-scroll::-webkit-scrollbar-thumb {
+  background: rgba(37, 99, 235, 0.22);
+  border-radius: 9999px;
+}

@@ -1,0 +1,437 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Clock, Loader2, ShieldCheck, XCircle } from 'lucide-react';
+import type { AppRoute } from '../components/Navbar';
+import { ActionButtons } from '../home/components/ActionButtons';
+import { BottomNav, type NavTab } from '../home/components/BottomNav';
+import { CurrentlyAvailable } from '../home/components/CurrentlyAvailable';
+import { Header } from '../home/components/Header';
+import { LiveLocationMap } from '../home/components/LiveLocationMap';
+import { MapStatsBar } from '../home/components/MapStatsBar';
+import { OpportunityDetailsModal } from '../home/components/OpportunityDetailsModal';
+import { ProfileView } from '../home/components/ProfileView';
+import { TabPlaceholder } from '../home/components/TabPlaceholder';
+import { TransactionsView } from '../home/components/TransactionsView';
+import { WelcomeBanner } from '../home/components/WelcomeBanner';
+import { useGeolocation } from '../home/hooks/useGeolocation';
+import {
+  cancelTransactionRequest,
+  fetchAvailableOpportunities,
+  fetchMatchSuggestions,
+  fetchMyRequests,
+  fetchNearbyUsers,
+  fetchNotifications,
+  fetchTransactions,
+} from '../home/services/onpayApi';
+import { getSupabaseClient } from '../home/services/supabaseClient';
+import type {
+  ExchangeOpportunity,
+  ExchangeType,
+  MatchSuggestion,
+  NearbyUser,
+  NotificationItem,
+  SubmitTransactionRequestResponse,
+  TransactionRecord,
+  TransactionRequestRecord,
+  TransactionRequestType,
+} from '../home/types/onpay';
+import { formatInr } from '../home/utils/geo';
+import { ONPAY_EASE } from '../home/utils/motion';
+
+export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNavigate }) => {
+  const {
+    location,
+    accuracyMeters,
+    status: geoStatus,
+    errorMessage: geoError,
+    isPreviewFallback,
+    isLiveGps,
+    locationLabel,
+    retry: retryLocation,
+    enablePreviewLocation,
+  } = useGeolocation();
+
+  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [radiusKm, setRadiusKm] = useState<number>(2);
+  const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
+  const [opportunities, setOpportunities] = useState<ExchangeOpportunity[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [myRequests, setMyRequests] = useState<TransactionRequestRecord[]>([]);
+  const [suggestions, setSuggestions] = useState<MatchSuggestion[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [loadingData, setLoadingData] = useState<boolean>(false);
+  const [loadingTx, setLoadingTx] = useState<boolean>(true);
+  const [txError, setTxError] = useState<string | null>(null);
+  const [cancellingPending, setCancellingPending] = useState<boolean>(false);
+  const [activeFilter, setActiveFilter] = useState<ExchangeType | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [modalOpportunity, setModalOpportunity] = useState<ExchangeOpportunity | null>(null);
+  const [profileContextExchangeId, setProfileContextExchangeId] = useState<string | null>(null);
+
+  const loadNearbyData = useCallback(async () => {
+    if (!location) return;
+    setLoadingData(true);
+    try {
+      const [users, opps] = await Promise.all([
+        fetchNearbyUsers(location, radiusKm),
+        fetchAvailableOpportunities(location, radiusKm),
+      ]);
+      setNearbyUsers(users);
+      setOpportunities(opps);
+    } catch {
+      // Preserve last known state on transient failure
+    } finally {
+      setLoadingData(false);
+    }
+  }, [location, radiusKm]);
+
+  const loadAccountActivity = useCallback(async () => {
+    try {
+      const [reqs, txs, notifs, suggs] = await Promise.all([
+        fetchMyRequests(),
+        fetchTransactions(),
+        fetchNotifications(),
+        fetchMatchSuggestions(),
+      ]);
+      setMyRequests(reqs);
+      setTransactions(txs);
+      setNotifications(notifs);
+      setSuggestions(suggs);
+      setTxError(null);
+    } catch (err: unknown) {
+      setTxError(err instanceof Error ? err.message : 'Failed to load account activity.');
+    } finally {
+      setLoadingTx(false);
+    }
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([loadNearbyData(), loadAccountActivity()]);
+  }, [loadNearbyData, loadAccountActivity]);
+
+  useEffect(() => {
+    loadNearbyData();
+  }, [loadNearbyData]);
+
+  useEffect(() => {
+    loadAccountActivity();
+  }, [loadAccountActivity]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      refreshAll();
+    }, 20000);
+    return () => window.clearInterval(timer);
+  }, [refreshAll]);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const channel = supabase
+      .channel('onpay-events')
+      .on('broadcast', { event: '*' }, () => {
+        refreshAll();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [refreshAll]);
+
+  const pendingRequest = useMemo(
+    () => myRequests.find((r) => r.status === 'PENDING') ?? null,
+    [myRequests]
+  );
+  const activeTransaction = useMemo(
+    () =>
+      transactions.find((t) =>
+        ['MATCHED', 'ACCEPTED', 'UPI_SENT', 'CASH_HANDED_OVER', 'DISPUTED', 'ACTIVE'].includes(
+          t.status
+        )
+      ) ?? null,
+    [transactions]
+  );
+
+  const haveCashCount = useMemo(
+    () => nearbyUsers.filter((u) => u.exchangeType === 'have_cash').length,
+    [nearbyUsers]
+  );
+  const needCashCount = useMemo(
+    () => nearbyUsers.filter((u) => u.exchangeType === 'need_cash').length,
+    [nearbyUsers]
+  );
+
+  const [intentFilter, setIntentFilter] = useState<ExchangeType | null>(null);
+
+  const filteredNearbyUsers = useMemo(() => {
+    if (activeFilter) {
+      return nearbyUsers.filter((u) => u.exchangeType === activeFilter);
+    }
+    if (intentFilter) {
+      const target: ExchangeType =
+        intentFilter === 'need_cash' ? 'have_cash' : 'need_cash';
+      return nearbyUsers.filter((u) => u.exchangeType === target);
+    }
+    return nearbyUsers;
+  }, [nearbyUsers, activeFilter, intentFilter]);
+
+  const filteredOpportunities = useMemo(() => {
+    if (activeFilter) {
+      return opportunities.filter((o) => o.exchangeType === activeFilter);
+    }
+    if (intentFilter) {
+      const target: ExchangeType =
+        intentFilter === 'need_cash' ? 'have_cash' : 'need_cash';
+      return opportunities.filter((o) => o.exchangeType === target);
+    }
+    return opportunities;
+  }, [opportunities, activeFilter, intentFilter]);
+
+  const handleRequestSubmitted = useCallback(
+    (type: TransactionRequestType, response: SubmitTransactionRequestResponse) => {
+      if ((response.suggestions?.length ?? response.matches.length) > 0) {
+        setIntentFilter(null);
+        setActiveFilter(type === 'NEED_CASH' ? 'have_cash' : 'need_cash');
+      }
+      refreshAll();
+    },
+    [refreshAll]
+  );
+
+  const handleCancelPending = async () => {
+    if (!pendingRequest || cancellingPending) return;
+    setCancellingPending(true);
+    try {
+      await cancelTransactionRequest(pendingRequest.id);
+      await refreshAll();
+    } finally {
+      setCancellingPending(false);
+    }
+  };
+
+  const handleSelectFilter = (filter: ExchangeType | null) => {
+    setIntentFilter(null);
+    setActiveFilter(filter);
+  };
+
+  const handleOpenUserDetails = useCallback(
+    (user: NearbyUser) => {
+      const match = opportunities.find((o) => o.userId === user.id);
+      if (match) {
+        setModalOpportunity(match);
+      }
+    },
+    [opportunities]
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white transition-colors duration-300 pb-20 md:pb-6">
+      <Header
+        activeTab={activeTab}
+        onChangeTab={setActiveTab}
+        notifications={notifications}
+        onLogout={() => onNavigate('/login')}
+      />
+
+      <main className="max-w-[1648px] mx-auto px-4 sm:px-6 lg:px-8 pt-3.5 space-y-4">
+        <AnimatePresence mode="wait">
+          {activeTab === 'home' ? (
+            <motion.div
+              key="tab-home"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: ONPAY_EASE }}
+              className="space-y-4"
+            >
+              <WelcomeBanner />
+
+              <div className="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-5 items-start">
+                <div className="space-y-3.5 min-w-0">
+                  <LiveLocationMap
+                    userLocation={location}
+                    accuracyMeters={accuracyMeters}
+                    geoStatus={geoStatus}
+                    geoError={geoError}
+                    isPreviewFallback={isPreviewFallback}
+                    isLiveGps={isLiveGps}
+                    locationLabel={locationLabel}
+                    nearbyUsers={filteredNearbyUsers}
+                    radiusKm={radiusKm}
+                    onRadiusChange={setRadiusKm}
+                    onRetryLocation={retryLocation}
+                    onEnablePreview={enablePreviewLocation}
+                    selectedUserId={selectedUserId}
+                    onSelectUser={(u) => setSelectedUserId(u?.id ?? null)}
+                    onOpenUserDetails={handleOpenUserDetails}
+                  />
+
+                  <MapStatsBar
+                    totalNearby={nearbyUsers.length}
+                    haveCashCount={haveCashCount}
+                    needCashCount={needCashCount}
+                    radiusKm={radiusKm}
+                    isRefreshing={loadingData}
+                  />
+                </div>
+
+                <div className="space-y-4 min-w-0">
+                  <ActionButtons
+                    activeIntent={intentFilter}
+                    userLocation={location}
+                    accuracyMeters={accuracyMeters}
+                    geoStatus={geoStatus}
+                    isLiveGps={isLiveGps}
+                    onRetryLocation={retryLocation}
+                    onRequestSubmitted={handleRequestSubmitted}
+                  />
+
+                  {pendingRequest && (
+                    <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#DCEBFF] dark:border-[#1E355E] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <Clock className="w-4 h-4 text-[#2563EB] shrink-0" />
+                        <div>
+                          <span className="font-bold text-[#172B4D] dark:text-white">
+                            Active {pendingRequest.transaction_type === 'NEED_CASH' ? 'Need Cash' : 'Have Cash'} ({formatInr(pendingRequest.amount)})
+                          </span>
+                          <span className="block text-[11px] text-[#718096] dark:text-slate-400">
+                            {suggestions.length > 0
+                              ? `${suggestions.length} match ${suggestions.length === 1 ? 'suggestion' : 'suggestions'} ready`
+                              : 'Waiting for radar match'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {suggestions.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('transactions')}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#173B72] cursor-pointer"
+                          >
+                            View Matches
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={cancellingPending}
+                          onClick={handleCancelPending}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-500/30 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          {cancellingPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTransaction && (
+                    <div className="rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <ShieldCheck className="w-4 h-4 text-[#16A36A] shrink-0" />
+                        <div>
+                          <span className="font-bold text-[#172B4D] dark:text-white">
+                            {activeTransaction.status.replaceAll('_', ' ')} with {activeTransaction.otherParticipant.fullName} &bull; {formatInr(activeTransaction.amountInr)}
+                          </span>
+                          <span className="block text-[11px] text-[#475569] dark:text-slate-300">
+                            Open Transactions to progress &amp; confirm handover.
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('transactions')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#16A36A] text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
+                      >
+                        Open Exchange
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  <CurrentlyAvailable
+                    opportunities={filteredOpportunities}
+                    allCount={opportunities.length}
+                    needCashCount={needCashCount}
+                    haveCashCount={haveCashCount}
+                    loading={loadingData && opportunities.length === 0 && location !== null}
+                    activeFilter={activeFilter}
+                    onSelectFilter={handleSelectFilter}
+                    onViewDetails={(opp) => setModalOpportunity(opp)}
+                  />
+                </div>
+              </div>
+            </motion.div>
+          ) : activeTab === 'transactions' ? (
+            <motion.div
+              key="tab-transactions"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: ONPAY_EASE }}
+            >
+              <TransactionsView
+                transactions={transactions}
+                requests={myRequests}
+                suggestions={suggestions}
+                loading={loadingTx}
+                error={txError}
+                onRefresh={refreshAll}
+                onNavigateToAddUpi={(exchangeId) => {
+                  setProfileContextExchangeId(exchangeId);
+                  setActiveTab('profile');
+                }}
+                onBackHome={() => setActiveTab('home')}
+              />
+            </motion.div>
+          ) : activeTab === 'profile' ? (
+            <motion.div
+              key="tab-profile"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: ONPAY_EASE }}
+            >
+              <ProfileView
+                highlightUpiField={Boolean(profileContextExchangeId)}
+                returnExchangeId={profileContextExchangeId}
+                onReturnToExchange={() => {
+                  setProfileContextExchangeId(null);
+                  setActiveTab('transactions');
+                  refreshAll();
+                }}
+                onBackHome={() => setActiveTab('home')}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key={`tab-${activeTab}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: ONPAY_EASE }}
+            >
+              <TabPlaceholder
+                tab={activeTab}
+                onBackHome={() => setActiveTab('home')}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      <OpportunityDetailsModal
+        opportunity={modalOpportunity}
+        onClose={() => setModalOpportunity(null)}
+        onProceedToChat={() => {
+          setModalOpportunity(null);
+          setActiveTab('chats');
+        }}
+      />
+
+      <BottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
+    </div>
+  );
+};

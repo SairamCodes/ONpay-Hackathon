@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '../components/LanguageSelector';
+import { MobilePreviewToggle } from '../components/MobilePreviewToggle';
 import {
   Activity,
   AlertTriangle,
@@ -24,13 +25,13 @@ import type { AppRoute } from '../components/Navbar';
 import { useAuth } from '../home/contexts/AuthContext';
 import {
   blockUserAsModerator,
+  downloadAdminExport,
   fetchAdminAuditLogs,
   fetchAdminExchangeAnalytics,
   fetchAdminSupportTickets,
   fetchAdminUsers,
   fetchDashboardStats,
   fetchModeratorOverview,
-  getAdminExportUrl,
   removeListingAsModerator,
   resolveDispute,
   respondToSupportTicket,
@@ -201,14 +202,17 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) =
               {t('admin.dashboardSubtitle')}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => loadAll(userSearch)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            {t('common.refresh')}
-          </button>
+          <div className="flex items-center gap-2">
+            <MobilePreviewToggle />
+            <button
+              type="button"
+              onClick={() => loadAll(userSearch)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] text-xs font-semibold cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              {t('common.refresh')}
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -309,20 +313,34 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) =
                     {t('admin.applyFilters')}
                   </button>
                   <div className="flex gap-2 ml-auto">
-                    <a
-                      href={getAdminExportUrl('csv', analyticsFilters)}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#16A36A] text-white font-bold"
+                    <button
+                      type="button"
+                      disabled={busy === 'export:csv'}
+                      onClick={() =>
+                        runAction('export:csv', async () => {
+                          await downloadAdminExport('csv', analyticsFilters);
+                          setStatusMsg('CSV exchange report downloaded.');
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#16A36A] text-white font-bold cursor-pointer disabled:opacity-60"
                     >
                       <Download className="w-3.5 h-3.5" />
                       {t('admin.exportCsv')}
-                    </a>
-                    <a
-                      href={getAdminExportUrl('pdf', analyticsFilters)}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-white font-bold"
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === 'export:pdf'}
+                      onClick={() =>
+                        runAction('export:pdf', async () => {
+                          await downloadAdminExport('pdf', analyticsFilters);
+                          setStatusMsg('PDF exchange report downloaded.');
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-white font-bold cursor-pointer disabled:opacity-60"
                     >
                       <Download className="w-3.5 h-3.5" />
                       {t('admin.exportPdf')}
-                    </a>
+                    </button>
                   </div>
                 </div>
 

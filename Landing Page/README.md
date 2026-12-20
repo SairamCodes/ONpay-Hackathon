@@ -49,3 +49,19 @@ npm run dev:server
 # Terminal 2 (Frontend)
 npm run dev:frontend
 ```
+
+## R3 Trust Score Formula & Rules
+
+Each student's Trust Score (`0–100`) is calculated from real PostgreSQL records (`server/services/trustScoreService.js`) and recalculated on exchange completion, cancellation, rating submission, and dispute creation/resolution:
+
+- **Completion Component (40% weight)**:
+  `completedExchanges / (completedExchanges + cancelledOrFailedByStudent) × 100`
+  (Pending and in-progress exchanges are excluded from the denominator; neutral default `75` if no finished exchanges exist.)
+- **Rating Component (40% weight)**:
+  `(averageRating / 5) × 100`
+  (For students with no ratings yet, a neutral default of `50` is used and the score is marked **Provisional**.)
+- **Dispute Component (20% weight)**:
+  `100 - (min(disputeCount / max(completedExchanges, 1), 1) × 100)`
+- **Final Trust Score**:
+  `clamp(round(Completion × 0.40 + Rating × 0.40 + Dispute × 0.20), 0, 100)`
+

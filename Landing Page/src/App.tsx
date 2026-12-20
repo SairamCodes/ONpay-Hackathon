@@ -7,6 +7,7 @@ import { HeroSection } from './components/HeroSection';
 import { Navbar, type AppRoute } from './components/Navbar';
 import { AuthProvider, useAuth } from './home/contexts/AuthContext';
 import { ThemeProvider } from './home/contexts/ThemeContext';
+import { ViewportProvider, useViewport } from './home/contexts/ViewportContext';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { HomePage } from './pages/HomePage';
@@ -117,13 +118,33 @@ function AppRouter() {
   );
 }
 
+function AppShell() {
+  const { isMobilePreview } = useViewport();
+
+  if (!isMobilePreview) {
+    return <AppRouter />;
+  }
+
+  return (
+    <div className="min-h-dvh w-full bg-[#DCEBFF]/60 dark:bg-[#050A14] flex items-center justify-center sm:p-4">
+      <div className="w-full sm:w-[412px] sm:max-w-[412px] h-dvh sm:h-[min(860px,calc(100dvh-2rem))] overflow-hidden bg-[#F4F8FF] dark:bg-[#0B1426] sm:rounded-[32px] sm:shadow-[0_24px_64px_-16px_rgba(10,26,68,0.38)] sm:border sm:border-[#DCEBFF] dark:sm:border-[#1E355E] relative flex flex-col">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col">
+          <AppRouter />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
-        <AuthProvider>
-          <AppRouter />
-        </AuthProvider>
+        <ViewportProvider>
+          <AuthProvider>
+            <AppShell />
+          </AuthProvider>
+        </ViewportProvider>
       </ThemeProvider>
     </MotionConfig>
   );

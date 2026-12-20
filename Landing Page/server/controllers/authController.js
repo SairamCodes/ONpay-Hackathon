@@ -36,6 +36,15 @@ function deriveNamesFromEmail(email) {
   };
 }
 
+function getSessionCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: config.isProd ? 'none' : 'lax',
+    secure: config.isProd,
+    path: '/',
+  };
+}
+
 export async function getMe(req, res) {
   if (!req.user) {
     return res.status(401).json({ error: 'Not authenticated' });
@@ -260,10 +269,7 @@ export async function verifyOtp(req, res) {
     }
 
     res.cookie(config.sessionCookieName, result.sessionId, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.isProd,
-      path: '/',
+      ...getSessionCookieOptions(),
       maxAge: config.sessionTtlMs,
     });
 
@@ -338,10 +344,7 @@ export async function adminLogin(req, res) {
     }).catch(() => {});
 
     res.cookie(config.sessionCookieName, sessionId, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.isProd,
-      path: '/',
+      ...getSessionCookieOptions(),
       maxAge: config.sessionTtlMs,
     });
 
@@ -358,12 +361,7 @@ export async function logout(req, res) {
     if (token) {
       await query(`DELETE FROM sessions WHERE id = $1`, [token]);
     }
-    res.clearCookie(config.sessionCookieName, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.isProd,
-      path: '/',
-    });
+    res.clearCookie(config.sessionCookieName, getSessionCookieOptions());
     return res.json({ ok: true });
   } catch (err) {
     console.error('[ONPay Auth] logout error:', err);

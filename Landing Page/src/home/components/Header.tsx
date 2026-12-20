@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '../../components/LanguageSelector';
+import { MobilePreviewToggle } from '../../components/MobilePreviewToggle';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useViewport } from '../contexts/ViewportContext';
 import type { NotificationItem } from '../types/onpay';
 import { logoEntrance, ONPAY_EASE } from '../utils/motion';
 import type { NavTab } from './BottomNav';
@@ -42,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { isMobilePreview } = useViewport();
   const { t } = useTranslation();
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -58,7 +61,10 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Desktop 4-Item Horizontal Navigation */}
-        <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1.5">
+        <nav
+          aria-label="Primary Navigation"
+          className={isMobilePreview ? 'hidden' : 'hidden md:flex items-center gap-1.5'}
+        >
           {NAV_ITEMS.map(({ id, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
@@ -87,8 +93,9 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Right: Language Selector, Notifications, Segmented Theme Toggle, User Avatar */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Right: Mobile View Toggle, Language Selector, Notifications, Segmented Theme Toggle, User Avatar */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <MobilePreviewToggle />
           <LanguageSelector compact />
           <div className="relative">
             <motion.button

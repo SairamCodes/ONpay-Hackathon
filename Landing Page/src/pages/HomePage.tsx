@@ -16,7 +16,15 @@ import { ProfileView } from '../home/components/ProfileView';
 import { TabPlaceholder } from '../home/components/TabPlaceholder';
 import { TransactionsView } from '../home/components/TransactionsView';
 import { WelcomeBanner } from '../home/components/WelcomeBanner';
+import { MobileBottomNav } from '../home/components/mobile/MobileBottomNav';
+import { MobileChatsView } from '../home/components/mobile/MobileChatsView';
+import { MobileHeader } from '../home/components/mobile/MobileHeader';
+import { MobileHomeView } from '../home/components/mobile/MobileHomeView';
+import { MobileMapsView } from '../home/components/mobile/MobileMapsView';
+import { MobileProfileView } from '../home/components/mobile/MobileProfileView';
+import { MobileTransactionsView } from '../home/components/mobile/MobileTransactionsView';
 import { useAuth } from '../home/contexts/AuthContext';
+import { useViewport } from '../home/contexts/ViewportContext';
 import { useGeolocation } from '../home/hooks/useGeolocation';
 import {
   cancelTransactionRequest,
@@ -45,6 +53,7 @@ import { ONPAY_EASE } from '../home/utils/motion';
 export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNavigate }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { isMobileMode } = useViewport();
   const onboardingKey = user ? `onpay_onboarding_done_${user.id}` : 'onpay_onboarding_done';
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -245,6 +254,152 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
     [opportunities]
   );
 
+  if (isMobileMode) {
+    return (
+      <div className="h-dvh sm:h-full w-full flex flex-col bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white transition-colors duration-300 overflow-hidden">
+        <MobileHeader notifications={notifications} />
+
+        <main className="flex-1 min-h-0 overflow-hidden relative">
+          <AnimatePresence mode="wait">
+            {activeTab === 'home' ? (
+              <motion.div
+                key="mobile-tab-home"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: ONPAY_EASE }}
+                className="h-full overflow-y-auto overflow-x-hidden"
+              >
+                <MobileHomeView
+                  userLocation={location}
+                  accuracyMeters={accuracyMeters}
+                  geoStatus={geoStatus}
+                  isLiveGps={isLiveGps}
+                  onRetryLocation={retryLocation}
+                  intentFilter={intentFilter}
+                  onRequestSubmitted={handleRequestSubmitted}
+                  pendingRequest={pendingRequest}
+                  activeTransaction={activeTransaction}
+                  suggestions={suggestions}
+                  notifications={notifications}
+                  cancellingPending={cancellingPending}
+                  onCancelPending={handleCancelPending}
+                  onChangeTab={setActiveTab}
+                />
+              </motion.div>
+            ) : activeTab === 'maps' ? (
+              <motion.div
+                key="mobile-tab-maps"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: ONPAY_EASE }}
+                className="h-full overflow-hidden"
+              >
+                <MobileMapsView
+                  userLocation={location}
+                  accuracyMeters={accuracyMeters}
+                  geoStatus={geoStatus}
+                  geoError={geoError}
+                  isPreviewFallback={isPreviewFallback}
+                  isLiveGps={isLiveGps}
+                  locationLabel={locationLabel}
+                  nearbyUsers={filteredNearbyUsers}
+                  allCount={nearbyUsers.length}
+                  haveCashCount={haveCashCount}
+                  needCashCount={needCashCount}
+                  radiusKm={radiusKm}
+                  activeFilter={activeFilter}
+                  onSelectFilter={handleSelectFilter}
+                  onRadiusChange={setRadiusKm}
+                  onRetryLocation={retryLocation}
+                  onEnablePreview={enablePreviewLocation}
+                  selectedUserId={selectedUserId}
+                  onSelectUser={(u) => setSelectedUserId(u?.id ?? null)}
+                  onOpenUserDetails={handleOpenUserDetails}
+                />
+              </motion.div>
+            ) : activeTab === 'chats' ? (
+              <motion.div
+                key="mobile-tab-chats"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: ONPAY_EASE }}
+                className="h-full overflow-hidden"
+              >
+                <MobileChatsView
+                  initialExchangeId={chatContextExchangeId}
+                  onClearInitialExchange={() => setChatContextExchangeId(null)}
+                />
+              </motion.div>
+            ) : activeTab === 'transactions' ? (
+              <motion.div
+                key="mobile-tab-transactions"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: ONPAY_EASE }}
+                className="h-full overflow-hidden"
+              >
+                <MobileTransactionsView
+                  transactions={transactions}
+                  requests={myRequests}
+                  suggestions={suggestions}
+                  loading={loadingTx}
+                  error={txError}
+                  onRefresh={refreshAll}
+                  onNavigateToAddUpi={(exchangeId) => {
+                    setProfileContextExchangeId(exchangeId);
+                    setActiveTab('profile');
+                  }}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="mobile-tab-profile"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: ONPAY_EASE }}
+                className="h-full overflow-y-auto overflow-x-hidden"
+              >
+                <MobileProfileView
+                  highlightUpiField={Boolean(profileContextExchangeId)}
+                  returnExchangeId={profileContextExchangeId}
+                  onReplayTutorial={() => setShowOnboarding(true)}
+                  onReturnToExchange={() => {
+                    setProfileContextExchangeId(null);
+                    setActiveTab('transactions');
+                    refreshAll();
+                  }}
+                  onLogout={() => onNavigate('/login')}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+
+        <OpportunityDetailsModal
+          opportunity={modalOpportunity}
+          onClose={() => setModalOpportunity(null)}
+          onProceedToChat={() => {
+            setModalOpportunity(null);
+            setActiveTab('chats');
+          }}
+        />
+
+        <MobileBottomNav
+          activeTab={activeTab}
+          onChangeTab={setActiveTab}
+          hasActiveExchange={Boolean(pendingRequest || activeTransaction)}
+        />
+
+        <OnboardingModal open={showOnboarding} onComplete={handleCompleteOnboarding} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white transition-colors duration-300 pb-20 md:pb-6">
       <Header
@@ -256,7 +411,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
 
       <main className="max-w-[1648px] mx-auto px-4 sm:px-6 lg:px-8 pt-3.5 space-y-4">
         <AnimatePresence mode="wait">
-          {activeTab === 'home' ? (
+          {activeTab === 'home' || activeTab === 'maps' ? (
             <motion.div
               key="tab-home"
               initial={{ opacity: 0 }}

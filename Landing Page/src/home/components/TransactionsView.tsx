@@ -127,10 +127,19 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       t.status
     )
   );
-  const closedTransactions = transactions.filter((t) =>
-    ['CANCELLED', 'EXPIRED'].includes(t.status)
-  );
   const pastRequests = requests.filter((r) => r.status === 'EXPIRED' || r.status === 'CANCELLED');
+  const filteredTransactions = transactions.filter((tx) => {
+    if (historyFilter === 'ALL') return true;
+    if (historyFilter === 'IN_PROGRESS') {
+      return ['MATCHED', 'ACCEPTED', 'UPI_SENT', 'CASH_HANDED_OVER', 'ACTIVE'].includes(tx.status);
+    }
+    return tx.status === historyFilter;
+  });
+  const filteredPastRequests = pastRequests.filter((r) => {
+    if (historyFilter === 'ALL') return true;
+    if (historyFilter === 'CANCELLED') return r.status === 'CANCELLED';
+    return false;
+  });
 
   useEffect(() => {
     if (!user?.isModerator) return;
@@ -1072,11 +1081,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </section>
           )}
 
-          {/* Completed Transactions & Two-Way Ratings */}
+          {/* Exchange History (Completed, Cancelled, Disputed, In Progress) & Two-Way Ratings */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
-                {t('transactions.historyTitle')} ({transactions.length})
+                {t('transactions.historyTitle')} ({transactions.length + pastRequests.length})
               </h2>
               <div className="flex flex-wrap gap-1.5">
                 {([
@@ -1102,27 +1111,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </div>
             </div>
 
-            {transactions.filter((tx) => {
-              if (historyFilter === 'ALL') return true;
-              if (historyFilter === 'IN_PROGRESS') {
-                return ['MATCHED', 'ACCEPTED', 'UPI_SENT', 'CASH_HANDED_OVER', 'ACTIVE'].includes(tx.status);
-              }
-              return tx.status === historyFilter;
-            }).length === 0 ? (
+            {filteredTransactions.length === 0 && filteredPastRequests.length === 0 ? (
               <div className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] p-5 text-center text-xs text-[#718096] dark:text-slate-400">
                 {t('transactions.noHistoryFilter')}
               </div>
             ) : (
               <div className="space-y-3">
-                {transactions
-                  .filter((tx) => {
-                    if (historyFilter === 'ALL') return true;
-                    if (historyFilter === 'IN_PROGRESS') {
-                      return ['MATCHED', 'ACCEPTED', 'UPI_SENT', 'CASH_HANDED_OVER', 'ACTIVE'].includes(tx.status);
-                    }
-                    return tx.status === historyFilter;
-                  })
-                  .map((tx) => {
+                {filteredTransactions.map((tx) => {
                     const draft = ratingDrafts[tx.id] ?? { rating: 5, comment: '' };
                     return (
                       <div
@@ -1236,47 +1231,28 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </div>
                     );
                   })}
-              </div>
-            )}
-          </section>
-
-          {/* Cancelled / Expired History */}
-          {(closedTransactions.length > 0 || pastRequests.length > 0) && (
-            <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#718096] dark:text-slate-400">
-                Cancelled &amp; Expired History
-              </h2>
-              <div className="space-y-2">
-                {closedTransactions.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="rounded-2xl bg-white/80 dark:bg-[#12203B]/70 border border-[#E5EDF8] dark:border-[#1E355E] px-4 py-3 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <span className="text-[#172B4D] dark:text-slate-200 font-medium">
-                      Exchange with {tx.otherParticipant.fullName} ({formatInr(tx.amountInr)})
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {tx.status}
-                    </span>
-                  </div>
-                ))}
-                {pastRequests.map((r) => (
+                {filteredPastRequests.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-2xl bg-white/80 dark:bg-[#12203B]/70 border border-[#E5EDF8] dark:border-[#1E355E] px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                    className="rounded-2xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
                   >
-                    <span className="text-[#172B4D] dark:text-slate-200 font-medium">
-                      {r.transaction_type === 'NEED_CASH' ? 'Need Cash' : 'Have Cash'} request (
-                      {formatInr(r.amount)})
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <div>
+                      <span className="text-[#172B4D] dark:text-slate-200 font-bold">
+                        {r.transaction_type === 'NEED_CASH' ? t('actions.needCash') : t('actions.haveCash')} &bull;{' '}
+                        {formatInr(r.amount)}
+                      </span>
+                      <span className="block text-[11px] text-[#718096] dark:text-slate-400">
+                        {new Date(r.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300">
                       {r.status}
                     </span>
                   </div>
                 ))}
               </div>
-            </section>
-          )}
+            )}
+          </section>
           {/* Help & Support / Report an Issue */}
           <SupportSection transactions={transactions} />
         </>

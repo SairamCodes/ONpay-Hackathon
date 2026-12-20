@@ -294,9 +294,39 @@ async function fetchFilteredExportRows({ startDate, endDate, status }) {
   return res.rows;
 }
 
+function validateDateRange(startDate, endDate) {
+  let startMs = null;
+  let endMs = null;
+  if (startDate !== undefined && startDate !== '') {
+    const d = new Date(startDate);
+    if (Number.isNaN(d.getTime())) {
+      return { valid: false, error: 'Invalid startDate parameter.' };
+    }
+    startMs = d.getTime();
+  }
+  if (endDate !== undefined && endDate !== '') {
+    const d = new Date(endDate);
+    if (Number.isNaN(d.getTime())) {
+      return { valid: false, error: 'Invalid endDate parameter.' };
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(endDate).trim())) {
+      d.setUTCHours(23, 59, 59, 999);
+    }
+    endMs = d.getTime();
+  }
+  if (startMs !== null && endMs !== null && startMs > endMs) {
+    return { valid: false, error: 'startDate cannot be after endDate.' };
+  }
+  return { valid: true };
+}
+
 export async function exportExchangesCsv(req, res) {
   try {
     const { startDate, endDate, status } = req.query;
+    const dateCheck = validateDateRange(startDate, endDate);
+    if (!dateCheck.valid) {
+      return res.status(400).json({ error: dateCheck.error });
+    }
     const rows = await fetchFilteredExportRows({ startDate, endDate, status });
 
     const headers = [
@@ -355,6 +385,10 @@ export async function exportExchangesCsv(req, res) {
 export async function exportExchangesPdf(req, res) {
   try {
     const { startDate, endDate, status } = req.query;
+    const dateCheck = validateDateRange(startDate, endDate);
+    if (!dateCheck.valid) {
+      return res.status(400).json({ error: dateCheck.error });
+    }
     const rows = await fetchFilteredExportRows({ startDate, endDate, status });
 
     const total = rows.length;
@@ -393,16 +427,17 @@ export async function exportExchangesPdf(req, res) {
     doc.moveDown(1);
 
     // Table Header
-    const colX = [40, 125, 225, 325, 385, 465];
+    const colX = [40, 110, 200, 290, 340, 415, 495];
     const renderTableHeader = () => {
       const y = doc.y;
-      doc.fontSize(8.5).fillColor('#2563EB');
-      doc.text('Exchange ID', colX[0], y, { width: 80 });
-      doc.text('Need Cash', colX[1], y, { width: 95 });
-      doc.text('Have Cash', colX[2], y, { width: 95 });
-      doc.text('INR', colX[3], y, { width: 55 });
-      doc.text('Status', colX[4], y, { width: 75 });
-      doc.text('Campus', colX[5], y, { width: 90 });
+      doc.fontSize(8).fillColor('#2563EB');
+      doc.text('Exchange ID', colX[0], y, { width: 65 });
+      doc.text('Need Cash', colX[1], y, { width: 85 });
+      doc.text('Have Cash', colX[2], y, { width: 85 });
+      doc.text('INR', colX[3], y, { width: 45 });
+      doc.text('Status', colX[4], y, { width: 70 });
+      doc.text('Campus', colX[5], y, { width: 75 });
+      doc.text('Date', colX[6], y, { width: 60 });
       doc.moveDown(0.8);
       doc
         .moveTo(40, doc.y)
@@ -420,13 +455,14 @@ export async function exportExchangesPdf(req, res) {
         renderTableHeader();
       }
       const y = doc.y;
-      doc.fontSize(8).fillColor('#172B4D');
-      doc.text(String(r.id).slice(0, 12) + '...', colX[0], y, { width: 80 });
-      doc.text(String(r.need_user_name || 'Student').slice(0, 18), colX[1], y, { width: 95 });
-      doc.text(String(r.have_user_name || 'Student').slice(0, 18), colX[2], y, { width: 95 });
-      doc.text(String(Number(r.amount)), colX[3], y, { width: 55 });
-      doc.text(String(r.status), colX[4], y, { width: 75 });
-      doc.text(String(r.campus_location || 'Unknown').slice(0, 18), colX[5], y, { width: 90 });
+      doc.fontSize(7.5).fillColor('#172B4D');
+      doc.text(String(r.id).slice(0, 8), colX[0], y, { width: 65 });
+      doc.text(String(r.need_user_name || 'Student').slice(0, 16), colX[1], y, { width: 85 });
+      doc.text(String(r.have_user_name || 'Student').slice(0, 16), colX[2], y, { width: 85 });
+      doc.text(String(Number(r.amount)), colX[3], y, { width: 45 });
+      doc.text(String(r.status), colX[4], y, { width: 70 });
+      doc.text(String(r.campus_location || 'Unknown').slice(0, 14), colX[5], y, { width: 75 });
+      doc.text(new Date(r.created_at).toISOString().slice(0, 10), colX[6], y, { width: 60 });
       doc.moveDown(0.9);
     }
 

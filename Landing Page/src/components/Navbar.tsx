@@ -4,6 +4,7 @@ import { useTheme } from '../home/contexts/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 import { LanguageSelector } from './LanguageSelector';
 import { MagneticButton } from './MagneticButton';
+import { MobilePreviewToggle } from './MobilePreviewToggle';
 
 export type AppRoute =
   | '/'
@@ -33,7 +34,8 @@ export function Navbar({
           <BrandLogo size={32} drawIn />
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <MobilePreviewToggle />
           <LanguageSelector compact />
           {/* Segmented Light/Dark Pill Toggle matching Home Page */}
           <div

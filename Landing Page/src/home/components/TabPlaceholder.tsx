@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, MessageCircle, ReceiptText, User } from 'lucide-react';
+import { ArrowLeft, MapPin, MessageCircle, ReceiptText, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavTab } from './BottomNav';
 
@@ -9,6 +9,7 @@ interface TabPlaceholderProps {
 }
 
 const ICONS = {
+  maps: MapPin,
   chats: MessageCircle,
   transactions: ReceiptText,
   profile: User,

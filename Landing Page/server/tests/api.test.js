@@ -112,6 +112,16 @@ describe('ONPay Backend End-to-End Integration', () => {
     const unauth = await apiFetch('/api/auth/me');
     assert.equal(unauth.status, 401);
 
+    // Both cash request types must reject unauthenticated callers before validation or database writes.
+    for (const transactionType of ['NEED_CASH', 'HAVE_CASH']) {
+      const unauthRequest = await apiFetch('/api/transaction-requests', {
+        method: 'POST',
+        body: JSON.stringify({ transaction_type: transactionType }),
+      });
+      assert.equal(unauthRequest.status, 401);
+      assert.equal(unauthRequest.data.error, 'Authentication required.');
+    }
+
     // 2. Invalid email rejected on /api/auth/request-otp
     const badOtpReq = await apiFetch('/api/auth/request-otp', {
       method: 'POST',

@@ -660,6 +660,27 @@ export function getAdminExportUrl(
   return apiUrl(`/api/admin/exports/exchanges.${format}${qs ? `?${qs}` : ''}`);
 }
 
+export async function downloadAdminExport(
+  format: 'csv' | 'pdf',
+  filters: { startDate?: string; endDate?: string; status?: string }
+): Promise<void> {
+  const url = getAdminExportUrl(format, filters);
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || `Failed to export ${format.toUpperCase()} (${res.status}).`);
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `onpay-exchanges-report.${format}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 export async function changeAdminUserRole(userId: string, role: UserRole): Promise<void> {
   const res = await fetch(apiUrl(`/api/admin/users/${encodeURIComponent(userId)}/role`), {
     method: 'POST',

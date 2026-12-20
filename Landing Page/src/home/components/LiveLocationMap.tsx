@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import * as maplibregl from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import {
   AlertTriangle,
   Compass,
@@ -17,6 +18,11 @@ import type { Coordinates, NearbyUser } from '../types/onpay';
 import { formatDistance, formatInr } from '../utils/geo';
 import { mapEntrance } from '../utils/motion';
 import { buildMarkerAvatarHtml } from './UserAvatar';
+
+// Vite bundles MapLibre into the application chunk, so its default relative worker
+// URL would point at a file that is not emitted beside that chunk. Emit the worker
+// as a Vite asset and give MapLibre its production-safe URL explicitly.
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 interface LiveLocationMapProps {
   userLocation: Coordinates | null;
@@ -34,6 +40,7 @@ interface LiveLocationMapProps {
   selectedUserId: string | null;
   onSelectUser: (user: NearbyUser | null) => void;
   onOpenUserDetails: (user: NearbyUser) => void;
+  fullScreen?: boolean;
 }
 
 type MapLoadError =
@@ -88,6 +95,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
   selectedUserId,
   onSelectUser,
   onOpenUserDetails,
+  fullScreen = false,
 }) => {
   const { t } = useTranslation();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -368,7 +376,11 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
       initial="hidden"
       animate="visible"
       aria-label={t('map.ariaLabel')}
-      className="relative w-full h-[420px] sm:h-[450px] lg:h-[465px] rounded-3xl overflow-hidden bg-[#EAF2FF] dark:bg-[#12203B] shadow-[0_12px_36px_-10px_rgba(37,99,235,0.16),0_4px_14px_-4px_rgba(23,43,77,0.06)] border border-[#E5EDF8] dark:border-[#1E355E]"
+      className={
+        fullScreen
+          ? 'relative w-full h-full min-h-[320px] overflow-hidden bg-[#EAF2FF] dark:bg-[#12203B]'
+          : 'relative w-full h-[420px] sm:h-[450px] lg:h-[465px] rounded-3xl overflow-hidden bg-[#EAF2FF] dark:bg-[#12203B] shadow-[0_12px_36px_-10px_rgba(37,99,235,0.16),0_4px_14px_-4px_rgba(23,43,77,0.06)] border border-[#E5EDF8] dark:border-[#1E355E]'
+      }
     >
       {mapError ? (
         <div className="w-full h-full flex flex-col items-center justify-center bg-[#EAF2FF] dark:bg-[#152544] px-6 text-center">
@@ -399,7 +411,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
         <>
           <div
             ref={mapContainerRef}
-            style={{ width: '100%', height: '100%', minHeight: '420px' }}
+            style={{ width: '100%', height: '100%', minHeight: fullScreen ? '100%' : '420px' }}
           />
 
           {/* Top-Left Floating Live Pill */}
@@ -462,7 +474,11 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
           </div>
 
           {/* Bottom-Left Floating Search Radius Selector */}
-          <div className="absolute bottom-3.5 left-3.5 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(23,43,77,0.12)] border border-[#E5EDF8]">
+          <div
+            className={`absolute ${
+              fullScreen ? 'bottom-16 left-3.5' : 'bottom-3.5 left-3.5'
+            } z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(23,43,77,0.12)] border border-[#E5EDF8]`}
+          >
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#172B4D] pr-1">
               <Compass className="w-3.5 h-3.5 text-[#2563EB]" />
               {t('map.searchRadius')}

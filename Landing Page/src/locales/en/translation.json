@@ -18,7 +18,9 @@
     "language": "Language",
     "listen": "Listen",
     "stopAudio": "Stop",
-    "voiceUnavailable": "Voice output for this language is unavailable in this browser."
+    "voiceUnavailable": "Voice output for this language is unavailable in this browser.",
+    "mobileView": "Mobile View",
+    "desktopView": "Desktop View"
   },
   "landing": {
     "headline": "Cash. UPI. Swapped in 2 minutes.",
@@ -42,6 +44,7 @@
   },
   "nav": {
     "home": "Home",
+    "maps": "Maps",
     "chats": "Chats",
     "transactions": "Transactions",
     "profile": "Profile",

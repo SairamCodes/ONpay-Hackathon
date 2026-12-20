@@ -273,3 +273,37 @@ input[type='range'].onpay-range::-webkit-slider-thumb {
   background: rgba(37, 99, 235, 0.22);
   border-radius: 9999px;
 }
+
+/* Application-wide 360px Mobile Preview mode overrides */
+[data-mobile-preview="true"] .sm\:grid-cols-2,
+[data-mobile-preview="true"] .sm\:grid-cols-3,
+[data-mobile-preview="true"] .sm\:grid-cols-4,
+[data-mobile-preview="true"] .md\:grid-cols-2,
+[data-mobile-preview="true"] .md\:grid-cols-12,
+[data-mobile-preview="true"] .lg\:grid-cols-12 {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+[data-mobile-preview="true"] .md\:col-span-4,
+[data-mobile-preview="true"] .md\:col-span-8,
+[data-mobile-preview="true"] .lg\:col-span-5,
+[data-mobile-preview="true"] .lg\:col-span-7 {
+  grid-column: span 1 / span 1 !important;
+}
+
+[data-mobile-preview="true"] .md\:flex-row {
+  flex-direction: column !important;
+}
+
+[data-mobile-preview="true"] .md\:w-64 {
+  width: 100% !important;
+}
+
+@media (min-width: 640px) {
+  [data-mobile-preview="true"] header.glass-nav,
+  [data-mobile-preview="true"] nav[aria-label="Mobile Navigation"] {
+    max-width: 360px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}

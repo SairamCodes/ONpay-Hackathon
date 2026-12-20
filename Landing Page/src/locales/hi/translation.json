@@ -18,7 +18,9 @@
     "language": "भाषा",
     "listen": "सुनें",
     "stopAudio": "रोकें",
-    "voiceUnavailable": "इस ब्राउज़र में हिन्दी आवाज़ उपलब्ध नहीं है।"
+    "voiceUnavailable": "इस ब्राउज़र में हिन्दी आवाज़ उपलब्ध नहीं है।",
+    "mobileView": "मोबाइल व्यू",
+    "desktopView": "डेस्कटॉप व्यू"
   },
   "landing": {
     "headline": "नकद। UPI। 2 मिनट में अदला-बदली।",
@@ -42,6 +44,7 @@
   },
   "nav": {
     "home": "होम",
+    "maps": "मैप्स",
     "chats": "चैट",
     "transactions": "लेनदेन",
     "profile": "प्रोफ़ाइल",

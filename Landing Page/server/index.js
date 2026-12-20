@@ -8,10 +8,22 @@ import { apiRouter } from './routes/api.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
+
+  const allowedOrigins = Array.from(
+    new Set(
+      [
+        config.frontendOrigin,
+        'https://onpay-payments.netlify.app',
+        'http://127.0.0.1:5173',
+        'http://localhost:5173',
+      ].filter(Boolean)
+    )
+  );
 
   app.use(
     cors({
-      origin: [config.frontendOrigin, 'http://127.0.0.1:5173', 'http://localhost:5173'],
+      origin: allowedOrigins,
       credentials: true,
     })
   );

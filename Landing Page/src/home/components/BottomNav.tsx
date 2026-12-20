@@ -1,10 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Home, MessageCircle, ReceiptText, User } from 'lucide-react';
+import { Home, MapPin, MessageCircle, ReceiptText, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useViewport } from '../contexts/ViewportContext';
 import { ONPAY_EASE } from '../utils/motion';
 
-export type NavTab = 'home' | 'chats' | 'transactions' | 'profile';
+export type NavTab = 'home' | 'maps' | 'chats' | 'transactions' | 'profile';
 
 interface BottomNavProps {
   activeTab: NavTab;
@@ -13,6 +14,7 @@ interface BottomNavProps {
 
 const NAV_ITEMS: { id: NavTab; icon: React.FC<{ className?: string }> }[] = [
   { id: 'home', icon: Home },
+  { id: 'maps', icon: MapPin },
   { id: 'chats', icon: MessageCircle },
   { id: 'transactions', icon: ReceiptText },
   { id: 'profile', icon: User },
@@ -20,13 +22,16 @@ const NAV_ITEMS: { id: NavTab; icon: React.FC<{ className?: string }> }[] = [
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) => {
   const { t } = useTranslation();
+  const { isMobilePreview } = useViewport();
 
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#12203B]/95 backdrop-blur-md border-t border-[#E5EDF8] dark:border-[#1E355E] shadow-[0_-8px_28px_-10px_rgba(23,43,77,0.1)] transition-colors duration-300"
+      className={`${
+        isMobilePreview ? 'block' : 'md:hidden'
+      } fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#12203B]/95 backdrop-blur-md border-t border-[#E5EDF8] dark:border-[#1E355E] shadow-[0_-8px_28px_-10px_rgba(23,43,77,0.1)] transition-colors duration-300`}
     >
-      <div className="max-w-lg mx-auto px-4 h-16 grid grid-cols-4 items-center">
+      <div className="max-w-lg mx-auto px-2 h-16 grid grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
         {NAV_ITEMS.map(({ id, icon: Icon }) => {
           const isActive = activeTab === id;
           return (

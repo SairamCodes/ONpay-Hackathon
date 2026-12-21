@@ -1,6 +1,7 @@
 import { Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../home/contexts/ThemeContext';
+import { useViewport } from '../home/contexts/ViewportContext';
 import { BrandLogo } from './BrandLogo';
 import { LanguageSelector } from './LanguageSelector';
 import { MagneticButton } from './MagneticButton';
@@ -20,22 +21,27 @@ export function Navbar({
   onNavigate: (r: AppRoute) => void;
 }) {
   const { theme, setTheme } = useTheme();
+  const { isMobilePreview } = useViewport();
   const { t } = useTranslation();
 
   return (
-    <header className="glass-nav fixed top-0 right-0 left-0 z-40 flex h-16 items-center">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-8">
+    <header
+      className={`glass-nav z-40 flex h-16 items-center ${
+        isMobilePreview ? 'sticky top-0 w-full' : 'fixed top-0 right-0 left-0'
+      }`}
+    >
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
         <button
           type="button"
           onClick={() => onNavigate('/')}
           aria-label="ONPay home"
-          className="rounded-lg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#60A5FA]"
+          className="shrink-0 rounded-lg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#60A5FA]"
         >
-          <BrandLogo size={32} drawIn />
+          <BrandLogo size={30} drawIn />
         </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
-          <MobilePreviewToggle />
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+          <MobilePreviewToggle className={isMobilePreview ? 'inline-flex' : 'hidden md:inline-flex'} />
           <LanguageSelector compact />
           {/* Segmented Light/Dark Pill Toggle matching Home Page */}
           <div
@@ -71,7 +77,7 @@ export function Navbar({
 
           <MagneticButton
             onClick={() => onNavigate('/login')}
-            className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-4 sm:px-5 text-xs font-semibold tracking-[-0.01em] text-white shadow-[0_1px_2px_rgba(0,0,0,0.4),0_0_20px_rgba(37,99,235,0.35)] transition-all duration-200 hover:-translate-y-px hover:from-[#60A5FA] hover:to-[#2563EB] hover:shadow-[0_4px_16px_rgba(37,99,235,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] sm:text-sm whitespace-nowrap"
+            className="inline-flex min-h-[36px] sm:min-h-[40px] items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-[#3B82F6] to-[#2563EB] px-3 sm:px-5 text-xs font-semibold tracking-[-0.01em] text-white shadow-[0_1px_2px_rgba(0,0,0,0.4),0_0_20px_rgba(37,99,235,0.35)] transition-all duration-200 hover:-translate-y-px hover:from-[#60A5FA] hover:to-[#2563EB] hover:shadow-[0_4px_16px_rgba(37,99,235,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] sm:text-sm whitespace-nowrap shrink-0"
           >
             {t('common.getStarted')}
           </MagneticButton>

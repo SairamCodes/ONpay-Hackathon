@@ -38,6 +38,19 @@ export const DEV_TEST_EMAILS = new Set(DEV_TEST_ACCOUNTS.map((a) => a.email));
 const nodeEnv = process.env.NODE_ENV ?? 'development';
 const enableTestOtp = process.env.ENABLE_TEST_OTP === 'true';
 
+const rawFrontendOrigin = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173').trim();
+const frontendOrigins = rawFrontendOrigin
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const rawOtpSecret = (process.env.OTP_SECRET ?? process.env.SESSION_SECRET ?? '').trim();
+if (nodeEnv === 'production' && !rawOtpSecret) {
+  console.warn(
+    '[ONPay Security] OTP_SECRET is not set in production. Configure a strong random OTP_SECRET environment variable.'
+  );
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3001),
   nodeEnv,
@@ -50,13 +63,14 @@ export const config = {
   mailjetSecretKey: (process.env.MAILJET_SECRET_KEY ?? '').trim(),
   mailjetSenderEmail: (process.env.MAILJET_SENDER_EMAIL ?? '').trim(),
   mailjetSenderName: (process.env.MAILJET_SENDER_NAME ?? 'ONPay Campus Exchange').trim(),
-  otpSecret: (process.env.OTP_SECRET ?? process.env.SESSION_SECRET ?? 'onpay-dev-otp-secret').trim(),
+  otpSecret: rawOtpSecret || 'onpay-dev-otp-secret',
   sessionCookieName: 'onpay_session',
   sessionTtlMs: 7 * 24 * 60 * 60 * 1000, // 7 days
   otpTtlSeconds: 600, // 10 minutes
   otpCooldownSeconds: 30,
   otpMaxAttempts: 5,
-  frontendOrigin: (process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173').trim(),
+  frontendOrigin: frontendOrigins[0] ?? 'http://localhost:5173',
+  frontendOrigins,
   allowedCollegeDomains: (
     process.env.ALLOWED_COLLEGE_EMAIL_DOMAINS ?? 'campus.edu,university.edu,edu.in,ac.in'
   )

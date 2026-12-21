@@ -27,10 +27,12 @@ import type {
 } from '../types/onpay';
 import { calculateDistanceMeters, fuzzCoordinateForPrivacy } from '../utils/geo';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+const RAW_API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').trim();
+const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, '').replace(/\/api$/i, '');
 
 function apiUrl(path: string): string {
-  return `${API_BASE_URL}${path}`;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${API_BASE_URL}${normalizedPath}`;
 }
 
 export async function fetchAuthenticatedUser(): Promise<AuthUser | null> {

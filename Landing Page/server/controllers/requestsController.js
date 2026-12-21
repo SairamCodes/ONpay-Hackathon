@@ -8,6 +8,7 @@ import {
 import { hydrateTransactionRecord, issueExchangeOtp } from '../services/transactionService.js';
 import { evaluateAndRecordUserMisuse } from '../services/misuseIntegrationService.js';
 import { calculateDistanceMeters } from '../utils/geo.js';
+import { validateUuid } from '../utils/validation.js';
 
 function mapRequestRow(row) {
   return {
@@ -185,7 +186,11 @@ export async function createRequest(req, res) {
 
 export async function cancelRequest(req, res) {
   try {
-    const requestId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'requestId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const requestId = idCheck.value;
     const result = await query(
       `UPDATE cash_requests
        SET status = 'CANCELLED', cancelled_at = NOW(), updated_at = NOW()
@@ -234,12 +239,13 @@ export async function getMatchSuggestions(req, res) {
 
 export async function acceptMatch(req, res) {
   try {
-    const targetRequestId = String(req.body?.targetRequestId ?? '').trim();
+    const idCheck = validateUuid(req.body?.targetRequestId, 'targetRequestId');
     const termsAcknowledged = Boolean(req.body?.termsAcknowledged);
 
-    if (!targetRequestId) {
-      return res.status(400).json({ error: 'targetRequestId is required.' });
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
     }
+    const targetRequestId = idCheck.value;
     if (!termsAcknowledged) {
       return res.status(400).json({ error: 'You must acknowledge the Exchange Terms first.' });
     }

@@ -53,6 +53,15 @@ const MAPTILER_API_KEY = (
   import.meta.env.VITE_MAPTILER_API_KEY as string | undefined
 )?.trim();
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function createRadiusGeoJson(center: Coordinates, radiusKm: number) {
   const points = 64;
   const coords: [number, number][] = [];
@@ -284,11 +293,11 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
       popupEl.style.minWidth = '215px';
       popupEl.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;padding-right:16px;">
-          <div style="font-weight:700;font-size:14px;color:#172B4D;">${peer.displayName}</div>
+          <div style="font-weight:700;font-size:14px;color:#172B4D;">${escapeHtml(peer.displayName)}</div>
           <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:9999px;background:${typeBg};color:${typeColor};">${typeLabel}</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#718096;margin-bottom:10px;">
-          <span>${peer.campusArea}</span>
+          <span>${escapeHtml(peer.campusArea)}</span>
           <span style="font-weight:600;color:#2563EB;">${formatDistance(peer.distanceMeters)}</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid #E5EDF8;">

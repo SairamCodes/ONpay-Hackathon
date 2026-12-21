@@ -42,7 +42,11 @@ export async function listTransactions(req, res) {
 
 export async function acceptTransaction(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const termsAcknowledged = Boolean(req.body?.termsAcknowledged);
     if (!termsAcknowledged) {
       return res.status(400).json({ error: 'Please acknowledge the Exchange Terms.' });
@@ -92,7 +96,11 @@ export async function acceptTransaction(req, res) {
 
 export async function generateMyOtp(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const outcome = await withTransaction(async (client) => {
       const tx = await loadParticipantTx(client, txId, req.user.id, false);
       if (!tx) return { status: 404, error: 'Transaction not found.' };
@@ -119,7 +127,11 @@ export async function generateMyOtp(req, res) {
 
 export async function markUpiSent(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const outcome = await withTransaction(async (client) => {
       const tx = await loadParticipantTx(client, txId, req.user.id, true);
       if (!tx) return { status: 404, error: 'Transaction not found.' };
@@ -181,7 +193,11 @@ export async function markUpiSent(req, res) {
 
 export async function markCashHandedOver(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const outcome = await withTransaction(async (client) => {
       const tx = await loadParticipantTx(client, txId, req.user.id, true);
       if (!tx) return { status: 404, error: 'Transaction not found.' };
@@ -232,7 +248,11 @@ export async function markCashHandedOver(req, res) {
 
 export async function confirmCompletion(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const otp = String(req.body?.otp ?? '').replace(/\D/g, '').slice(0, 6);
     if (otp.length !== 6) {
       return res.status(400).json({ error: 'Please enter the 6-digit OTP.' });
@@ -387,7 +407,11 @@ export async function confirmCompletion(req, res) {
 
 export async function cancelTransaction(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const outcome = await withTransaction(async (client) => {
       const tx = await loadParticipantTx(client, txId, req.user.id, true);
       if (!tx) return { status: 404, error: 'Transaction not found.' };
@@ -431,7 +455,11 @@ export async function cancelTransaction(req, res) {
 
 export async function raiseDispute(req, res) {
   try {
-    const txId = req.params.id;
+    const idCheck = validateUuid(req.params.id, 'transactionId');
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const txId = idCheck.value;
     const reason = String(req.body?.reason ?? '').trim();
     if (reason.length < 5) {
       return res.status(400).json({ error: 'Dispute reason must be at least 5 characters.' });

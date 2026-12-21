@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: onpay-api
+    runtime: node
+    rootDir: Landing Page
+    buildCommand: npm ci
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENABLE_TEST_OTP
+        value: "false"
+      - key: FRONTEND_ORIGIN
+        value: https://onpay-payments.netlify.app
+      - key: DATABASE_URL
+        sync: false
+      - key: OTP_SECRET
+        sync: false
+      - key: PUBLIC_SUPABASE_URL
+        sync: false
+      - key: PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_SECRET_KEY
+        sync: false
+      - key: MAILJET_SENDER_EMAIL
+        sync: false
+      - key: MAILJET_SENDER_NAME
+        value: ONPay Campus Exchange

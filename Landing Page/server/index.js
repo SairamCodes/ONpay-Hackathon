@@ -8,18 +8,27 @@ import { apiRouter } from './routes/api.js';
 
 export function createApp() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   const allowedOrigins = Array.from(
     new Set(
       [
-        config.frontendOrigin,
+        ...(config.frontendOrigins ?? [config.frontendOrigin]),
         'https://onpay-payments.netlify.app',
         'http://127.0.0.1:5173',
         'http://localhost:5173',
       ].filter(Boolean)
     )
   );
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    next();
+  });
 
   app.use(
     cors({

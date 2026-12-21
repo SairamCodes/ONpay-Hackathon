@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { AccessDeniedView } from './components/AccessDeniedView';
@@ -8,11 +8,24 @@ import { Navbar, type AppRoute } from './components/Navbar';
 import { AuthProvider, useAuth } from './home/contexts/AuthContext';
 import { ThemeProvider } from './home/contexts/ThemeContext';
 import { ViewportProvider, useViewport } from './home/contexts/ViewportContext';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { AdminLoginPage } from './pages/AdminLoginPage';
-import { HomePage } from './pages/HomePage';
-import { HowItWorksPage } from './pages/HowItWorksPage';
-import { LoginPage } from './pages/LoginPage';
+
+const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const HowItWorksPage = lazy(() =>
+  import('./pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage }))
+);
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const AdminLoginPage = lazy(() =>
+  import('./pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+
+const PageLoader = () => (
+  <div className="flex min-h-screen items-center justify-center bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white">
+    <Loader2 className="h-7 w-7 animate-spin text-[#2563EB] dark:text-[#60A5FA]" />
+  </div>
+);
 
 function normalizeRoute(pathname: string): AppRoute {
   if (pathname === '/how-it-works') return '/how-it-works';
@@ -61,27 +74,27 @@ function AppRouter() {
 
   if (route === '/home') {
     if (loading || !user) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white">
-          <Loader2 className="h-7 w-7 animate-spin text-[#2563EB] dark:text-[#60A5FA]" />
-        </div>
-      );
+      return <PageLoader />;
     }
-    return <HomePage onNavigate={navigate} />;
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <HomePage onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (route === '/admin/dashboard') {
     if (loading || !user) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F8FF] dark:bg-[#0B1426] text-[#172B4D] dark:text-white">
-          <Loader2 className="h-7 w-7 animate-spin text-[#2563EB] dark:text-[#60A5FA]" />
-        </div>
-      );
+      return <PageLoader />;
     }
     if (user.role !== 'ADMIN') {
       return <AccessDeniedView requiredRole="ADMIN" onNavigate={navigate} />;
     }
-    return <AdminDashboardPage onNavigate={navigate} />;
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <AdminDashboardPage onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   const isAuthCheckPending =
@@ -98,20 +111,22 @@ function AppRouter() {
             <Loader2 className="h-7 w-7 animate-spin text-[#2563EB] dark:text-[#60A5FA]" />
           </div>
         ) : (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={route}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              {route === '/' && <HeroSection onNavigate={navigate} />}
-              {route === '/how-it-works' && <HowItWorksPage onNavigate={navigate} />}
-              {route === '/login' && <LoginPage onNavigate={navigate} />}
-              {route === '/admin/login' && <AdminLoginPage onNavigate={navigate} />}
-            </motion.div>
-          </AnimatePresence>
+          <Suspense fallback={<PageLoader />}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={route}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                {route === '/' && <HeroSection onNavigate={navigate} />}
+                {route === '/how-it-works' && <HowItWorksPage onNavigate={navigate} />}
+                {route === '/login' && <LoginPage onNavigate={navigate} />}
+                {route === '/admin/login' && <AdminLoginPage onNavigate={navigate} />}
+              </motion.div>
+            </AnimatePresence>
+          </Suspense>
         )}
       </main>
     </div>

@@ -12,9 +12,13 @@ export const pool = new Pool({
   ssl: config.databaseUrl.includes('supabase') || config.databaseUrl.includes('sslmode=require')
     ? { rejectUnauthorized: false }
     : undefined,
-  max: Number(process.env.PG_POOL_MAX ?? 4),
+  max: Number(process.env.PG_POOL_MAX ?? 10),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
+  statement_timeout: 30000,
+  query_timeout: 30000,
 });
 
 pool.on('error', (err) => {
@@ -25,22 +29,29 @@ export async function query(text, params = []) {
   return pool.query(text, params);
 }
 
+const TRANSIENT_SOCKET_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03']);
+
 export async function withTransaction(fn) {
   const client = await pool.connect();
+  let destroyClient = false;
   try {
     await client.query('BEGIN');
+    await client.query('SET LOCAL lock_timeout = 10000').catch(() => {});
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
+    if (err && TRANSIENT_SOCKET_CODES.has(err.code)) {
+      destroyClient = true;
+    }
     try {
       await client.query('ROLLBACK');
     } catch {
-      // ignore rollback error
+      destroyClient = true;
     }
     throw err;
   } finally {
-    client.release();
+    client.release(destroyClient);
   }
 }
 

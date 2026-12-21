@@ -22,6 +22,7 @@ import {
 import {
   getConversationMessages,
   getOrCreateConversationForExchange,
+  getOrCreateConversationForPeer,
   listConversations,
   markConversationRead,
   sendMessage,
@@ -138,6 +139,20 @@ const adminLoginLimiter = createRateLimiter({
   message: 'Too many administrator login attempts.',
 });
 
+const chatPeerOpenLimiter = createRateLimiter({
+  name: 'chat_peer_open',
+  windowMs: config.rateLimits.chatPeerOpenWindowMs,
+  maxRequests: config.rateLimits.chatPeerOpenMax,
+  message: 'Too many chat requests.',
+});
+
+const chatMessageLimiter = createRateLimiter({
+  name: 'chat_message_send',
+  windowMs: config.rateLimits.chatMessageWindowMs,
+  maxRequests: config.rateLimits.chatMessageMax,
+  message: 'Too many messages sent.',
+});
+
 // Health check
 apiRouter.get('/health', async (_req, res) => {
   try {
@@ -177,8 +192,9 @@ apiRouter.post('/profile/contact', requireAuth, saveProfileContact);
 // Real-Time Exchange Chat
 apiRouter.get('/chats/conversations', requireAuth, listConversations);
 apiRouter.post('/chats/conversations/for-exchange/:exchangeId', requireAuth, getOrCreateConversationForExchange);
+apiRouter.post('/chats/conversations/for-peer/:peerUserId', requireNotBlocked, chatPeerOpenLimiter, getOrCreateConversationForPeer);
 apiRouter.get('/chats/conversations/:id/messages', requireAuth, getConversationMessages);
-apiRouter.post('/chats/conversations/:id/messages', requireNotBlocked, sendMessage);
+apiRouter.post('/chats/conversations/:id/messages', requireNotBlocked, chatMessageLimiter, sendMessage);
 apiRouter.post('/chats/conversations/:id/read', requireAuth, markConversationRead);
 
 // Discovery & Stats (contact details masked)

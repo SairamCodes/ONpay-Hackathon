@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../config/db.js';
 import { broadcastChatSignal } from '../services/realtimeService.js';
-import { validateUuid } from '../utils/validation.js';
+import { validateUserId, validateUuid } from '../utils/validation.js';
 
 const CLOSED_CHAT_STATUSES = new Set(['CANCELLED', 'EXPIRED']);
 
@@ -75,8 +75,11 @@ export async function listConversations(req, res) {
          lt.id AS latest_exchange_id,
          lt.status AS exchange_status,
          lt.amount,
-         COALESCE(ex_stats.exchange_count, 1) AS exchange_count,
-         COALESCE(ex_stats.has_open_exchange, FALSE) AS has_open_exchange,
+         COALESCE(ex_stats.exchange_count, 0) AS exchange_count,
+         CASE
+           WHEN COALESCE(ex_stats.exchange_count, 0) = 0 THEN TRUE
+           ELSE COALESCE(ex_stats.has_open_exchange, FALSE)
+         END AS has_open_exchange,
          u1.id AS p1_id, u1.first_name AS p1_first_name, u1.full_name AS p1_full_name,
          u1.username AS p1_username, u1.avatar_preference AS p1_avatar, u1.trust_score AS p1_trust,
          u2.id AS p2_id, u2.first_name AS p2_first_name, u2.full_name AS p2_full_name,
@@ -180,6 +183,80 @@ export async function getOrCreateConversationForExchange(req, res) {
   }
 }
 
+export async function getOrCreateConversationForPeer(req, res) {
+  try {
+    const idCheck = validateUserId(req.params.peerUserId);
+    if (!idCheck.valid) {
+      return res.status(400).json({ error: idCheck.error });
+    }
+    const peerUserId = idCheck.value;
+
+    if (peerUserId === req.user.id) {
+      return res.status(400).json({ error: 'Cannot start a conversation with yourself.' });
+    }
+
+    const peerRes = await query(
+      `SELECT u.id,
+              u.nearby_visibility,
+              u.is_blocked,
+              EXISTS (
+                SELECT 1
+                FROM public.cash_requests cr
+                WHERE cr.user_id = u.id
+                  AND cr.status = 'PENDING'
+                  AND cr.expires_at > NOW()
+              ) AS has_active_request
+       FROM public.users u
+       WHERE u.id = $1
+       LIMIT 1`,
+      [peerUserId]
+    );
+    if (peerRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+
+    const [p1, p2] = canonicalPair(req.user.id, peerUserId);
+
+    // Always allow reopening an already-established conversation
+    const existingConv = await query(
+      `SELECT id
+       FROM public.conversations
+       WHERE LEAST(participant_one, participant_two) = $1
+         AND GREATEST(participant_one, participant_two) = $2
+       LIMIT 1`,
+      [p1, p2]
+    );
+    if (existingConv.rows.length > 0) {
+      return res.json({ conversationId: existingConv.rows[0].id });
+    }
+
+    const peer = peerRes.rows[0];
+    if (peer.is_blocked || !peer.nearby_visibility || !peer.has_active_request) {
+      return res.status(403).json({
+        error: 'This student is not currently available for nearby radar chat.',
+      });
+    }
+
+    const convRes = await query(
+      `INSERT INTO public.conversations (exchange_id, participant_one, participant_two)
+       VALUES (NULL, $1, $2)
+       ON CONFLICT (
+         LEAST(participant_one, participant_two),
+         GREATEST(participant_one, participant_two)
+       )
+       DO UPDATE SET
+         updated_at = GREATEST(public.conversations.updated_at, NOW())
+       RETURNING id`,
+      [p1, p2]
+    );
+
+    return res.json({ conversationId: convRes.rows[0].id });
+  } catch (err) {
+    console.error('[ONPay Chat] getOrCreateConversationForPeer error:', err.message);
+    return res.status(500).json({ error: 'Failed to open conversation.' });
+  }
+}
+
 export async function getConversationMessages(req, res) {
   try {
     const idCheck = validateUuid(req.params.id, 'conversationId');
@@ -239,9 +316,11 @@ export async function getConversationMessages(req, res) {
     }));
 
     const latestExchange = exchanges[0];
-    const hasOpenExchange = exchanges.some(
-      (e) => !CLOSED_CHAT_STATUSES.has(String(e.status ?? '').toUpperCase())
-    );
+    const hasOpenExchange =
+      exchanges.length === 0 ||
+      exchanges.some(
+        (e) => !CLOSED_CHAT_STATUSES.has(String(e.status ?? '').toUpperCase())
+      );
 
     return res.json({
       conversationId,
@@ -296,22 +375,23 @@ export async function sendMessage(req, res) {
         return { status: 403, error: 'Access denied: you are not a participant in this conversation.' };
       }
 
-      const openExRes = await client.query(
-        `SELECT id
+      const exRes = await client.query(
+        `SELECT id, status
          FROM public.transactions
-         WHERE ((need_cash_user_id = $1 AND have_cash_user_id = $2)
-             OR (need_cash_user_id = $2 AND have_cash_user_id = $1))
-           AND status NOT IN ('CANCELLED', 'EXPIRED')
-         ORDER BY created_at DESC
-         LIMIT 1`,
+         WHERE (need_cash_user_id = $1 AND have_cash_user_id = $2)
+            OR (need_cash_user_id = $2 AND have_cash_user_id = $1)
+         ORDER BY created_at DESC`,
         [conv.participant_one, conv.participant_two]
       );
 
-      if (openExRes.rows.length === 0) {
+      const openEx = exRes.rows.find(
+        (row) => !CLOSED_CHAT_STATUSES.has(String(row.status ?? '').toUpperCase())
+      );
+      if (exRes.rows.length > 0 && !openEx) {
         return { status: 400, error: 'Cannot send messages in a cancelled or expired exchange.' };
       }
 
-      const activeExchangeId = openExRes.rows[0].id;
+      const activeExchangeId = openEx?.id ?? null;
 
       const insertRes = await client.query(
         `INSERT INTO public.messages (conversation_id, sender_id, exchange_id, content)
@@ -322,7 +402,7 @@ export async function sendMessage(req, res) {
 
       await client.query(
         `UPDATE public.conversations
-         SET exchange_id = $2, updated_at = NOW()
+         SET exchange_id = COALESCE($2, exchange_id), updated_at = NOW()
          WHERE id = $1`,
         [conversationId, activeExchangeId]
       );

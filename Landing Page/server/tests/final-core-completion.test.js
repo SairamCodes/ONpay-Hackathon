@@ -399,4 +399,143 @@ test.describe('ONPay Final Core Completion: Realtime Chat, Profile & Location Re
     assert.equal(listC.status, 200);
     assert.equal(listC.data.conversations.length, 1);
   });
+
+  test('4. Nearby Radar peer chat: enforces eligibility, blocked-user & rate-limit guards, preserves existing chats, and separates distinct peers', async () => {
+    const studentA = await createStudentSession('radara');
+    const studentB = await createStudentSession('radarb');
+    const studentC = await createStudentSession('radarc');
+    const ineligibleUser = await createStudentSession('radarinelig');
+    const blockedUser = await createStudentSession('radarblocked');
+
+    await query(`UPDATE public.users SET is_blocked = TRUE WHERE id = $1`, [blockedUser.userId]);
+    await query(`UPDATE public.users SET nearby_visibility = FALSE WHERE id = $1`, [ineligibleUser.userId]);
+
+    const now = Date.now();
+    const windowStart = new Date(now).toISOString();
+    const windowEnd = new Date(now + 30 * 60_000).toISOString();
+
+    // Give Student B and Student C active PENDING requests so they are eligible in Nearby Radar
+    const reqB = await api('/api/transaction-requests', {
+      method: 'POST',
+      cookie: studentB.cookie,
+      body: {
+        transaction_type: 'HAVE_CASH',
+        amount: 500,
+        latitude: 28.545,
+        longitude: 77.1926,
+        locationLabel: 'Library',
+        timeWindowStart: windowStart,
+        timeWindowEnd: windowEnd,
+      },
+    });
+    assert.equal(reqB.status, 201);
+
+    const reqC = await api('/api/transaction-requests', {
+      method: 'POST',
+      cookie: studentC.cookie,
+      body: {
+        transaction_type: 'NEED_CASH',
+        amount: 700,
+        latitude: 28.5452,
+        longitude: 77.1928,
+        locationLabel: 'Canteen',
+        timeWindowStart: windowStart,
+        timeWindowEnd: windowEnd,
+      },
+    });
+    assert.equal(reqC.status, 201);
+
+    // Unauthenticated, self-chat, blocked caller, and ineligible target rejected
+    const unauth = await api(`/api/chats/conversations/for-peer/${studentB.userId}`, {
+      method: 'POST',
+    });
+    assert.equal(unauth.status, 401);
+
+    const selfChat = await api(`/api/chats/conversations/for-peer/${studentA.userId}`, {
+      method: 'POST',
+      cookie: studentA.cookie,
+    });
+    assert.equal(selfChat.status, 400);
+
+    const blockedRes = await api(`/api/chats/conversations/for-peer/${studentB.userId}`, {
+      method: 'POST',
+      cookie: blockedUser.cookie,
+    });
+    assert.equal(blockedRes.status, 403);
+
+    const ineligRes = await api(`/api/chats/conversations/for-peer/${ineligibleUser.userId}`, {
+      method: 'POST',
+      cookie: studentA.cookie,
+    });
+    assert.equal(ineligRes.status, 403);
+
+    // 1. Open Chat with eligible nearby Student B (no prior conversation or exchange)
+    const openAB1 = await api(`/api/chats/conversations/for-peer/${studentB.userId}`, {
+      method: 'POST',
+      cookie: studentA.cookie,
+    });
+    assert.equal(openAB1.status, 200);
+    const convAB = openAB1.data.conversationId;
+    assert.ok(convAB);
+
+    const msgs1 = await api(`/api/chats/conversations/${convAB}/messages`, {
+      cookie: studentA.cookie,
+    });
+    assert.equal(msgs1.status, 200);
+    assert.equal(msgs1.data.canSend, true);
+    assert.equal(msgs1.data.messages.length, 0);
+
+    // Send message in pre-exchange peer chat
+    const send1 = await api(`/api/chats/conversations/${convAB}/messages`, {
+      method: 'POST',
+      cookie: studentA.cookie,
+      body: { content: 'Hey, are you near the library?' },
+    });
+    assert.equal(send1.status, 201);
+
+    // Even if Student B turns off nearby_visibility later, the established conversation remains accessible
+    await query(`UPDATE public.users SET nearby_visibility = FALSE WHERE id = $1`, [studentB.userId]);
+    const openAB2 = await api(`/api/chats/conversations/for-peer/${studentB.userId}`, {
+      method: 'POST',
+      cookie: studentA.cookie,
+    });
+    assert.equal(openAB2.status, 200);
+    assert.equal(openAB2.data.conversationId, convAB);
+
+    // History is preserved
+    const msgs2 = await api(`/api/chats/conversations/${convAB}/messages`, {
+      cookie: studentB.cookie,
+    });
+    assert.equal(msgs2.status, 200);
+    assert.equal(msgs2.data.messages.length, 1);
+    assert.equal(msgs2.data.messages[0].content, 'Hey, are you near the library?');
+
+    // 3. Open Chat with a second different nearby Student C -> separate conversation
+    const openAC = await api(`/api/chats/conversations/for-peer/${studentC.userId}`, {
+      method: 'POST',
+      cookie: studentA.cookie,
+    });
+    assert.equal(openAC.status, 200);
+    assert.notEqual(openAC.data.conversationId, convAB);
+
+    const listA = await api('/api/chats/conversations', { cookie: studentA.cookie });
+    assert.equal(listA.status, 200);
+    assert.equal(listA.data.conversations.length, 2);
+    assert.ok(listA.data.conversations.some((c) => c.otherParticipant.id === studentB.userId && c.id === convAB));
+    assert.ok(listA.data.conversations.some((c) => c.otherParticipant.id === studentC.userId && c.id === openAC.data.conversationId));
+
+    // 4. Rate limit rejects excessive for-peer chat opens (max 20 per window)
+    let hit429 = false;
+    for (let i = 0; i < 22; i++) {
+      const rlRes = await api(`/api/chats/conversations/for-peer/${studentC.userId}`, {
+        method: 'POST',
+        cookie: studentA.cookie,
+      });
+      if (rlRes.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    assert.equal(hit429, true, 'Expected HTTP 429 rate limit on excessive for-peer calls');
+  });
 });

@@ -90,5 +90,9 @@ export const config = {
     disputeCreateWindowMs: Number(process.env.RL_DISPUTE_CREATE_WINDOW_MS ?? 15 * 60 * 1000),
     moderatorActionMax: Number(process.env.RL_MODERATOR_ACTION_MAX ?? 30),
     moderatorActionWindowMs: Number(process.env.RL_MODERATOR_ACTION_WINDOW_MS ?? 5 * 60 * 1000),
+    chatPeerOpenMax: Number(process.env.RL_CHAT_OPEN_MAX ?? 20),
+    chatPeerOpenWindowMs: Number(process.env.RL_CHAT_OPEN_WINDOW_MS ?? 15 * 60 * 1000),
+    chatMessageMax: Number(process.env.RL_CHAT_MESSAGE_MAX ?? 60),
+    chatMessageWindowMs: Number(process.env.RL_CHAT_MESSAGE_WINDOW_MS ?? 5 * 60 * 1000),
   },
 };

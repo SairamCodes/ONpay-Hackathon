@@ -95,6 +95,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
   const [modalOpportunity, setModalOpportunity] = useState<ExchangeOpportunity | null>(null);
   const [profileContextExchangeId, setProfileContextExchangeId] = useState<string | null>(null);
   const [chatContextExchangeId, setChatContextExchangeId] = useState<string | null>(null);
+  const [chatContextPeerUserId, setChatContextPeerUserId] = useState<string | null>(null);
 
   const loadNearbyData = useCallback(async () => {
     if (!location) return;
@@ -331,6 +332,8 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                 <MobileChatsView
                   initialExchangeId={chatContextExchangeId}
                   onClearInitialExchange={() => setChatContextExchangeId(null)}
+                  initialPeerUserId={chatContextPeerUserId}
+                  onClearInitialPeer={() => setChatContextPeerUserId(null)}
                 />
               </motion.div>
             ) : activeTab === 'transactions' ? (
@@ -384,7 +387,10 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
           opportunity={modalOpportunity}
           onClose={() => setModalOpportunity(null)}
           onProceedToChat={() => {
+            const peerId = modalOpportunity?.userId ?? null;
             setModalOpportunity(null);
+            setChatContextExchangeId(null);
+            setChatContextPeerUserId(peerId);
             setActiveTab('chats');
           }}
         />
@@ -597,6 +603,8 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
               <ChatView
                 initialExchangeId={chatContextExchangeId}
                 onClearInitialExchange={() => setChatContextExchangeId(null)}
+                initialPeerUserId={chatContextPeerUserId}
+                onClearInitialPeer={() => setChatContextPeerUserId(null)}
                 onBackHome={() => setActiveTab('home')}
               />
             </motion.div>
@@ -621,7 +629,10 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
         opportunity={modalOpportunity}
         onClose={() => setModalOpportunity(null)}
         onProceedToChat={() => {
+          const peerId = modalOpportunity?.userId ?? null;
           setModalOpportunity(null);
+          setChatContextExchangeId(null);
+          setChatContextPeerUserId(peerId);
           setActiveTab('chats');
         }}
       />

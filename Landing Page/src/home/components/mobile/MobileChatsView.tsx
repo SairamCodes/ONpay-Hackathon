@@ -12,6 +12,7 @@ import {
   fetchConversationMessages,
   fetchConversations,
   openConversationForExchange,
+  openConversationForPeer,
   sendConversationMessage,
 } from '../../services/onpayApi';
 import { getSupabaseClient } from '../../services/supabaseClient';
@@ -22,6 +23,8 @@ import { UserAvatar } from '../UserAvatar';
 interface MobileChatsViewProps {
   initialExchangeId?: string | null;
   onClearInitialExchange?: () => void;
+  initialPeerUserId?: string | null;
+  onClearInitialPeer?: () => void;
 }
 
 function formatMessageTime(iso: string): string {
@@ -35,6 +38,8 @@ function formatMessageTime(iso: string): string {
 export const MobileChatsView: React.FC<MobileChatsViewProps> = ({
   initialExchangeId = null,
   onClearInitialExchange,
+  initialPeerUserId = null,
+  onClearInitialPeer,
 }) => {
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -89,11 +94,27 @@ export const MobileChatsView: React.FC<MobileChatsViewProps> = ({
   useEffect(() => {
     let active = true;
     (async () => {
+      if (initialPeerUserId) {
+        try {
+          const convId = await openConversationForPeer(initialPeerUserId);
+          if (!active) return;
+          await loadConversations();
+          if (!active) return;
+          setSelectedId(convId);
+          onClearInitialPeer?.();
+          return;
+        } catch (err) {
+          if (active) {
+            setError(err instanceof Error ? err.message : t('chat.loadFailed'));
+          }
+        }
+      }
       if (initialExchangeId) {
         try {
           const convId = await openConversationForExchange(initialExchangeId);
           if (!active) return;
           await loadConversations();
+          if (!active) return;
           setSelectedId(convId);
           onClearInitialExchange?.();
           return;
@@ -108,7 +129,7 @@ export const MobileChatsView: React.FC<MobileChatsViewProps> = ({
     return () => {
       active = false;
     };
-  }, [initialExchangeId, loadConversations, onClearInitialExchange, t]);
+  }, [initialExchangeId, initialPeerUserId, loadConversations, onClearInitialExchange, onClearInitialPeer, t]);
 
   useEffect(() => {
     if (!selectedId) {

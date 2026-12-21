@@ -12,7 +12,7 @@ export const pool = new Pool({
   ssl: config.databaseUrl.includes('supabase') || config.databaseUrl.includes('sslmode=require')
     ? { rejectUnauthorized: false }
     : undefined,
-  max: Number(process.env.PG_POOL_MAX ?? 10),
+  max: Number(process.env.PG_POOL_MAX ?? 5),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,
   keepAlive: true,

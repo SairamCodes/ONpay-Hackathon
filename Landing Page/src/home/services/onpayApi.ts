@@ -811,6 +811,24 @@ export async function openConversationForExchange(exchangeId: string): Promise<s
   return data.conversationId;
 }
 
+export async function openConversationForPeer(peerUserId: string): Promise<string> {
+  const res = await fetch(
+    apiUrl(`/api/chats/conversations/for-peer/${encodeURIComponent(peerUserId)}`),
+    {
+      method: 'POST',
+      credentials: 'include',
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    conversationId?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.conversationId) {
+    throw new Error(data.error || 'Failed to open peer chat.');
+  }
+  return data.conversationId;
+}
+
 export async function fetchConversationMessages(conversationId: string): Promise<{
   conversationId: string;
   exchangeId: string;

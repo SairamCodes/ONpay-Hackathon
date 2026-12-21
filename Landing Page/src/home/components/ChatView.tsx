@@ -12,6 +12,7 @@ import {
   fetchConversationMessages,
   fetchConversations,
   openConversationForExchange,
+  openConversationForPeer,
   sendConversationMessage,
 } from '../services/onpayApi';
 import { getSupabaseClient } from '../services/supabaseClient';
@@ -22,6 +23,8 @@ import { UserAvatar } from './UserAvatar';
 interface ChatViewProps {
   initialExchangeId?: string | null;
   onClearInitialExchange?: () => void;
+  initialPeerUserId?: string | null;
+  onClearInitialPeer?: () => void;
   onBackHome: () => void;
 }
 
@@ -36,6 +39,8 @@ function formatMessageTime(iso: string): string {
 export const ChatView: React.FC<ChatViewProps> = ({
   initialExchangeId = null,
   onClearInitialExchange,
+  initialPeerUserId = null,
+  onClearInitialPeer,
   onBackHome,
 }) => {
   const { user } = useAuth();
@@ -52,6 +57,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -88,15 +97,31 @@ export const ChatView: React.FC<ChatViewProps> = ({
     [t]
   );
 
-  // Initial load + optional exchange auto-open
+  // Initial load + optional exchange or peer auto-open
   useEffect(() => {
     let active = true;
     (async () => {
+      if (initialPeerUserId) {
+        try {
+          const convId = await openConversationForPeer(initialPeerUserId);
+          if (!active) return;
+          await loadConversations();
+          if (!active) return;
+          setSelectedId(convId);
+          onClearInitialPeer?.();
+          return;
+        } catch (err) {
+          if (active) {
+            setError(err instanceof Error ? err.message : t('chat.loadFailed'));
+          }
+        }
+      }
       if (initialExchangeId) {
         try {
           const convId = await openConversationForExchange(initialExchangeId);
           if (!active) return;
           await loadConversations();
+          if (!active) return;
           setSelectedId(convId);
           onClearInitialExchange?.();
           return;
@@ -107,7 +132,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
         }
       }
       const list = await loadConversations();
-      if (active && list.length > 0 && !selectedId) {
+      if (active && list.length > 0 && !selectedIdRef.current) {
         // On desktop, auto-select first conversation
         if (typeof window !== 'undefined' && window.innerWidth >= 768) {
           setSelectedId(list[0].id);
@@ -117,7 +142,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     return () => {
       active = false;
     };
-  }, [initialExchangeId, loadConversations, onClearInitialExchange, selectedId, t]);
+  }, [initialExchangeId, initialPeerUserId, loadConversations, onClearInitialExchange, onClearInitialPeer, t]);
 
   // Load messages when selected conversation changes
   useEffect(() => {

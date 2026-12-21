@@ -237,6 +237,9 @@ export function LoginPage({ onNavigate }: { onNavigate: (r: AppRoute) => void })
                   className="tabular-nums w-full rounded-xl border border-[#DCEBFF] dark:border-[#1E355E] bg-[#F4F8FF] dark:bg-[#071336] pl-10 pr-4 py-3 text-center text-lg font-bold tracking-[0.45em] text-[#172B4D] dark:text-white placeholder:text-[#94A3B8] dark:placeholder:text-slate-500 placeholder:tracking-[0.45em] focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 transition"
                 />
               </div>
+              <p className="mt-2 text-xs text-[#64748B] dark:text-slate-400">
+                Didn&apos;t receive the OTP? Check your Spam or Junk folder.
+              </p>
             </div>
 
             {error && (

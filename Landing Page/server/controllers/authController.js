@@ -3,7 +3,7 @@ import { query, withTransaction } from '../config/db.js';
 import { config, DEV_TEST_EMAILS } from '../config/env.js';
 import { mapUserRow, normalizeRole } from '../middleware/auth.js';
 import { recordAuditLog } from '../services/auditService.js';
-import { sendOtpEmail } from '../services/mailjetService.js';
+import { sendOtpEmail } from '../services/brevoService.js';
 import {
   generateSessionToken,
   generateSixDigitOtp,

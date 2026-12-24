@@ -51,6 +51,33 @@ if (nodeEnv === 'production' && !rawOtpSecret) {
   );
 }
 
+const brevoApiKey = (process.env.BREVO_API_KEY ?? '').trim();
+const brevoSenderEmail = (process.env.BREVO_SENDER_EMAIL ?? '').trim();
+const brevoSenderName =
+  (process.env.BREVO_SENDER_NAME ?? 'ONPay Campus Exchange').trim() || 'ONPay Campus Exchange';
+const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+if (nodeEnv === 'production') {
+  if (!brevoApiKey) {
+    console.warn(
+      '[ONPay Email] BREVO_API_KEY is not set in production. Email OTP delivery will fail until configured.'
+    );
+  }
+  if (!brevoSenderEmail || !EMAIL_FORMAT_REGEX.test(brevoSenderEmail)) {
+    console.warn(
+      '[ONPay Email] BREVO_SENDER_EMAIL is missing or invalid in production. Configure a valid verified Brevo sender email.'
+    );
+  }
+} else if (brevoSenderEmail && !EMAIL_FORMAT_REGEX.test(brevoSenderEmail)) {
+  console.warn('[ONPay Email] BREVO_SENDER_EMAIL is not a valid email address.');
+}
+
+const parsedBrevoTimeoutMs = Number(process.env.BREVO_TIMEOUT_MS ?? 10000);
+const brevoTimeoutMs =
+  Number.isFinite(parsedBrevoTimeoutMs) && parsedBrevoTimeoutMs > 0
+    ? parsedBrevoTimeoutMs
+    : 10000;
+
 export const config = {
   port: Number(process.env.PORT ?? 3001),
   nodeEnv,
@@ -59,10 +86,10 @@ export const config = {
   isTestOtpEnabled: nodeEnv === 'development' && enableTestOtp,
   testOtpCode: '123456',
   databaseUrl: (process.env.DATABASE_URL ?? '').trim(),
-  mailjetApiKey: (process.env.MAILJET_API_KEY ?? '').trim(),
-  mailjetSecretKey: (process.env.MAILJET_SECRET_KEY ?? '').trim(),
-  mailjetSenderEmail: (process.env.MAILJET_SENDER_EMAIL ?? '').trim(),
-  mailjetSenderName: (process.env.MAILJET_SENDER_NAME ?? 'ONPay Campus Exchange').trim(),
+  brevoApiKey,
+  brevoSenderEmail,
+  brevoSenderName,
+  brevoTimeoutMs,
   otpSecret: rawOtpSecret || 'onpay-dev-otp-secret',
   sessionCookieName: 'onpay_session',
   sessionTtlMs: 7 * 24 * 60 * 60 * 1000, // 7 days

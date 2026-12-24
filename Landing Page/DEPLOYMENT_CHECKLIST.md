@@ -45,10 +45,9 @@
    - `OTP_SECRET` = `<Strong 32+ byte random secret>`
    - `PUBLIC_SUPABASE_URL` = `https://<project-ref>.supabase.co`
    - `PUBLIC_SUPABASE_ANON_KEY` = `<Supabase anon/publishable key>`
-   - `MAILJET_API_KEY` = `<Mailjet API key>`
-   - `MAILJET_SECRET_KEY` = `<Mailjet secret key>`
-   - `MAILJET_SENDER_EMAIL` = `<Verified Mailjet sender email>`
-   - `MAILJET_SENDER_NAME` = `ONPay Campus Exchange`
+   - `BREVO_API_KEY` = `<Brevo Transactional Email API key>`
+   - `BREVO_SENDER_EMAIL` = `no-reply@onpays.app`
+   - `BREVO_SENDER_NAME` = `ONPay Campus Exchange`
 3. **Post-Deploy Verification:**
    - `GET https://onpay-api.onrender.com/api/health` → HTTP 200 `{"ok":true,"status":"healthy","db":"connected"}`
    - Verify response headers include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and do NOT include `X-Powered-By`.

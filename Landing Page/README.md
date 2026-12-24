@@ -2,7 +2,7 @@
 
 ONPay consists of:
 - **Frontend (`Landing Page/`)**: Vite + React 19 + TypeScript (default port `5173`), proxying `/api/*` to `http://localhost:3001`.
-- **Backend (`Home Page/server/index.mjs`)**: Node.js 24 HTTP API server (default port `3001`) connected to Supabase PostgreSQL and Mailjet.
+- **Backend (`Home Page/server/index.mjs`)**: Node.js 24 HTTP API server (default port `3001`) connected to Supabase PostgreSQL and Brevo.
 
 ## 1. Install Dependencies
 
@@ -23,10 +23,9 @@ Copy `.env.example` to `.env.local` in `Landing Page/` (or `Home Page/`) and fil
 - `DATABASE_URL` — Supabase PostgreSQL connection string (backend)
 - `PUBLIC_SUPABASE_URL` — Supabase project URL (Realtime)
 - `PUBLIC_SUPABASE_ANON_KEY` — Supabase publishable/anon key (Realtime)
-- `MAILJET_API_KEY` — Mailjet v3.1 API key (backend)
-- `MAILJET_SECRET_KEY` — Mailjet v3.1 secret key (backend)
-- `MAILJET_SENDER_EMAIL` — Verified Mailjet sender email (backend)
-- `MAILJET_SENDER_NAME` — Optional sender display name (default `ONPay`)
+- `BREVO_API_KEY` — Brevo Transactional Email API key (backend)
+- `BREVO_SENDER_EMAIL` — Verified Brevo sender email, e.g. `no-reply@onpays.app` (backend)
+- `BREVO_SENDER_NAME` — Optional sender display name (default `ONPay Campus Exchange`)
 - `VITE_MAPTILER_API_KEY` — MapTiler key for campus map tiles (frontend)
 - `REQUEST_EXPIRY_MINUTES` — Optional expiry window in minutes (default `30`)
 

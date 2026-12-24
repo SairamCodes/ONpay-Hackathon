@@ -21,11 +21,9 @@ services:
         sync: false
       - key: PUBLIC_SUPABASE_ANON_KEY
         sync: false
-      - key: MAILJET_API_KEY
+      - key: BREVO_API_KEY
         sync: false
-      - key: MAILJET_SECRET_KEY
-        sync: false
-      - key: MAILJET_SENDER_EMAIL
-        sync: false
-      - key: MAILJET_SENDER_NAME
+      - key: BREVO_SENDER_EMAIL
+        value: no-reply@onpays.app
+      - key: BREVO_SENDER_NAME
         value: ONPay Campus Exchange

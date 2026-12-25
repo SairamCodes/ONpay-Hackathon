@@ -349,9 +349,25 @@ export type SupportTicketCategory =
   | 'SUSPICIOUS_ACTIVITY'
   | 'INCORRECT_LISTING'
   | 'ACCOUNT_ISSUE'
+  | 'AUTHENTICATION'
+  | 'LOCATION_DISCOVERY'
+  | 'TRANSACTIONS'
+  | 'UPI'
+  | 'ACCOUNT'
+  | 'SAFETY_DISPUTE'
   | 'OTHER';
 
 export type SupportTicketStatus = 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED';
+
+export interface SupportTicketReply {
+  id: string;
+  ticketId: string;
+  senderId: string;
+  senderRole: 'STUDENT' | 'ADMIN';
+  senderName: string;
+  message: string;
+  createdAt: string;
+}
 
 export interface SupportTicketRecord {
   id: string;
@@ -359,14 +375,23 @@ export interface SupportTicketRecord {
   studentId: string;
   studentName?: string;
   studentEmail?: string;
+  subject?: string | null;
   category: SupportTicketCategory;
   transactionId: string | null;
+  transactionStatusSnapshot?: string | null;
+  isUrgent?: boolean;
   description: string;
   evidenceNote: string | null;
   status: SupportTicketStatus;
   adminResponse: string | null;
   internalNote?: string | null;
   studentFollowup: string | null;
+  latestReply?: {
+    message: string;
+    senderRole: 'STUDENT' | 'ADMIN';
+    createdAt: string;
+  } | null;
+  replyCount?: number;
   resolvedAt: string | null;
   createdAt: string;
   updatedAt: string;

@@ -29,9 +29,11 @@ import {
 } from '../controllers/chatController.js';
 import {
   addStudentFollowup,
+  addSupportTicketReply,
   adminListSupportTickets,
   adminUpdateSupportTicket,
   createSupportTicket,
+  getMySupportTicketDetails,
   getMySupportTickets,
 } from '../controllers/supportController.js';
 import {
@@ -223,7 +225,9 @@ apiRouter.post('/transactions/:id/dispute', requireAuth, disputeCreateLimiter, r
 
 // Student Support & Issue Reporting
 apiRouter.get('/support/tickets/mine', requireAuth, getMySupportTickets);
+apiRouter.get('/support/tickets/:id', requireAuth, getMySupportTicketDetails);
 apiRouter.post('/support/tickets', requireNotBlocked, disputeCreateLimiter, createSupportTicket);
+apiRouter.post('/support/tickets/:id/replies', requireAuth, addSupportTicketReply);
 apiRouter.post('/support/tickets/:id/followup', requireAuth, addStudentFollowup);
 
 // Admin-Only Operations (all moderation, user management, support & audit)

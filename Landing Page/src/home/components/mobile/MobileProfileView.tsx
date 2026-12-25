@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2,
+  ChevronRight,
   Edit3,
   Eye,
   EyeOff,
   HelpCircle,
+  LifeBuoy,
   Loader2,
   LogOut,
   Monitor,
@@ -19,11 +21,14 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useViewport } from '../../contexts/ViewportContext';
 import { revealOwnUpiId, updateStudentProfile } from '../../services/onpayApi';
+import type { TransactionRecord } from '../../types/onpay';
 import { UserAvatar } from '../UserAvatar';
+import { MobileHelpSupportView } from './MobileHelpSupportView';
 
 interface MobileProfileViewProps {
   highlightUpiField?: boolean;
   returnExchangeId?: string | null;
+  transactions?: TransactionRecord[];
   onReplayTutorial?: () => void;
   onReturnToExchange?: () => void;
   onLogout: () => void;
@@ -32,6 +37,7 @@ interface MobileProfileViewProps {
 export const MobileProfileView: React.FC<MobileProfileViewProps> = ({
   highlightUpiField = false,
   returnExchangeId = null,
+  transactions = [],
   onReplayTutorial,
   onReturnToExchange,
   onLogout,
@@ -40,6 +46,8 @@ export const MobileProfileView: React.FC<MobileProfileViewProps> = ({
   const { theme, setTheme } = useTheme();
   const { isMobilePreview, setMobilePreview } = useViewport();
   const { t } = useTranslation();
+
+  const [showHelpSupport, setShowHelpSupport] = useState(false);
 
   const [isEditing, setIsEditing] = useState(highlightUpiField);
   const [fullName, setFullName] = useState(user?.fullName ?? '');
@@ -127,6 +135,16 @@ export const MobileProfileView: React.FC<MobileProfileViewProps> = ({
     await logout();
     onLogout();
   };
+
+  if (showHelpSupport) {
+    return (
+      <MobileHelpSupportView
+        transactions={transactions}
+        initialTransactionId={returnExchangeId}
+        onBack={() => setShowHelpSupport(false)}
+      />
+    );
+  }
 
   return (
     <div className="px-4 py-4 space-y-4">
@@ -331,6 +349,28 @@ export const MobileProfileView: React.FC<MobileProfileViewProps> = ({
           </form>
         )}
       </div>
+
+      {/* Help & Support Centre Entry */}
+      <button
+        type="button"
+        onClick={() => setShowHelpSupport(true)}
+        className="w-full rounded-3xl bg-white dark:bg-[#12203B] border border-[#DCEBFF] dark:border-[#1E355E] p-4 flex items-center justify-between gap-3 text-left hover:border-[#2563EB] hover:bg-[#F8FBFF] dark:hover:bg-[#152544] cursor-pointer shadow-xs transition-colors"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#EAF2FF] dark:bg-[#182B4D] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+            <LifeBuoy className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[#172B4D] dark:text-white">
+              Help &amp; Support
+            </p>
+            <p className="text-[11px] text-[#718096] dark:text-slate-400 truncate">
+              FAQs, troubleshooting, contact support &amp; requests
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+      </button>
 
       {/* Account Settings */}
       <div className="rounded-3xl bg-white dark:bg-[#12203B] border border-[#E5EDF8] dark:border-[#1E355E] divide-y divide-[#E5EDF8] dark:divide-[#1E355E] overflow-hidden shadow-xs">

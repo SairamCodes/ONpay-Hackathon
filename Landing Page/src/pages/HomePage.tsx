@@ -370,6 +370,7 @@ export const HomePage: React.FC<{ onNavigate: (r: AppRoute) => void }> = ({ onNa
                 <MobileProfileView
                   highlightUpiField={Boolean(profileContextExchangeId)}
                   returnExchangeId={profileContextExchangeId}
+                  transactions={transactions}
                   onReplayTutorial={() => setShowOnboarding(true)}
                   onReturnToExchange={() => {
                     setProfileContextExchangeId(null);

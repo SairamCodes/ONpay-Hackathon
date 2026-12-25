@@ -20,6 +20,7 @@ import type {
   SubmitTransactionRequestResponse,
   SupportTicketCategory,
   SupportTicketRecord,
+  SupportTicketReply,
   SupportTicketStatus,
   TransactionRecord,
   TransactionRequestRecord,
@@ -483,9 +484,11 @@ export async function fetchMySupportTickets(): Promise<SupportTicketRecord[]> {
 
 export async function createSupportTicket(payload: {
   category: SupportTicketCategory;
+  subject?: string;
   transactionId?: string;
   description: string;
   evidenceNote?: string;
+  isUrgent?: boolean;
 }): Promise<SupportTicketRecord> {
   const res = await fetch(apiUrl('/api/support/tickets'), {
     method: 'POST',
@@ -501,6 +504,49 @@ export async function createSupportTicket(payload: {
     throw new Error(data.error || 'Failed to submit issue report.');
   }
   return data.ticket;
+}
+
+export async function fetchSupportTicketDetails(ticketId: string): Promise<{
+  ticket: SupportTicketRecord;
+  replies: SupportTicketReply[];
+}> {
+  const res = await fetch(
+    apiUrl(`/api/support/tickets/${encodeURIComponent(ticketId)}`),
+    { credentials: 'include' }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    ticket?: SupportTicketRecord;
+    replies?: SupportTicketReply[];
+    error?: string;
+  };
+  if (!res.ok || !data.ticket) {
+    throw new Error(data.error || 'Failed to load support ticket details.');
+  }
+  return { ticket: data.ticket, replies: data.replies ?? [] };
+}
+
+export async function replyToSupportTicket(
+  ticketId: string,
+  message: string
+): Promise<{ reply: SupportTicketReply; ticket: SupportTicketRecord }> {
+  const res = await fetch(
+    apiUrl(`/api/support/tickets/${encodeURIComponent(ticketId)}/replies`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ message }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    reply?: SupportTicketReply;
+    ticket?: SupportTicketRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.reply || !data.ticket) {
+    throw new Error(data.error || 'Failed to send reply.');
+  }
+  return { reply: data.reply, ticket: data.ticket };
 }
 
 export async function addSupportTicketFollowup(
